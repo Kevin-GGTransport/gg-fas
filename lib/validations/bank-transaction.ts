@@ -42,13 +42,12 @@ export const bankTxnUpdateSchema = bankTxnCreateSchema.partial()
 export type BankTxnCreateInput = z.infer<typeof bankTxnCreateSchema>
 export type BankTxnUpdateInput = z.infer<typeof bankTxnUpdateSchema>
 
-/** 勾选流水批量生成支出 */
+/** 勾选流水批量生成支出（类目固定挂「银行卡」，对齐二级直接记账结构） */
 export const generateExpenseSchema = z.object({
   ids: z
     .array(z.number().int().positive())
     .min(1, '请勾选要生成的流水')
     .max(200, '单次最多生成 200 笔'),
-  category_id: z.number({ error: '请选择支出类目' }).int().positive('请选择支出类目'),
 })
 
 export type GenerateExpenseInput = z.infer<typeof generateExpenseSchema>

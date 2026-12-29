@@ -194,12 +194,11 @@ export function ImportDialog({
   )
 }
 
-// ─── 生成支出弹窗 ─────────────────────────────────────
+// ─── 生成支出弹窗（类目固定挂「银行卡」二级类目）─────────
 
 export function GenerateDialog({
   open,
   onOpenChange,
-  categories,
   selectedIds,
   selectedCount,
   selectedAmount,
@@ -207,35 +206,21 @@ export function GenerateDialog({
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  categories: ExpenseCategoryOption[]
   selectedIds: string[]
   selectedCount: number
   selectedAmount: number
   onSuccess: () => void
 }) {
-  const [categoryId, setCategoryId] = useState("")
   const [submitting, setSubmitting] = useState(false)
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 弹窗关闭时清理类目选择，属预期一次性重置
-    if (!open) setCategoryId("")
-  }, [open])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!categoryId) {
-      toast.error("请选择支出类目")
-      return
-    }
     setSubmitting(true)
     try {
       const res = await fetch("/api/bank-transactions/generate-expense", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ids: selectedIds.map((v) => Number(v)),
-          category_id: Number(categoryId),
-        }),
+        body: JSON.stringify({ ids: selectedIds.map((v) => Number(v)) }),
       })
       const json = (await res.json().catch(() => ({}))) as {
         error?: string
@@ -264,27 +249,11 @@ export function GenerateDialog({
           <DialogDescription>
             已选 {selectedCount} 笔借方流水，合计{" "}
             {selectedAmount.toLocaleString("zh-CN", { minimumFractionDigits: 2 })}
-            ；支出日期/金额/账户取自流水，统一挂到所选类目。
+            ；支出日期/金额/账户取自流水，统一计入「银行卡」类目。
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label>支出类目 *</Label>
-            <Select value={categoryId} onValueChange={setCategoryId}>
-              <SelectTrigger>
-                <SelectValue placeholder="选择支出类目" />
-              </SelectTrigger>
-              <SelectContent>
-                {categories.map((c) => (
-                  <SelectItem key={c.id} value={String(c.id)}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
               取消

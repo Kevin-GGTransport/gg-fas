@@ -12,10 +12,11 @@ import prisma from '@/lib/prisma'
 
 /**
  * 勾选银行流水批量生成支出记录
- * POST /api/bank-transactions/generate-expense { ids: number[], category_id: number }
+ * POST /api/bank-transactions/generate-expense { ids: number[] }
  *
  * 规则：仅 借方（DEBIT）且未核算（expense_id 为空）的流水可生成；
- * 支出 = 记账日期/金额/币种/账户 取自流水，类目统一选择，摘要取 摘要→对方账户名→交易类型 兜底；
+ * 类目固定挂「银行卡」二级类目（支出记录 → 银行卡）；
+ * 支出 = 记账日期/金额/币种/账户 取自流水，摘要取 摘要→对方账户名→交易类型 兜底；
  * 整批 $transaction 保证原子性（逐条 create 以取回 id 与流水建立关联）。
  */
 export async function POST(request: NextRequest) {
@@ -28,17 +29,17 @@ export async function POST(request: NextRequest) {
     const body = await request.json().catch(() => null)
     const parsed = generateExpenseSchema.safeParse(body)
     if (!parsed.success) return handleValidationError(parsed.error)
-    const { ids, category_id } = parsed.data
+    const { ids } = parsed.data
 
-    // 3. 存在性检查：类目须为启用中的支出类目
-    const category = await prisma.category.findUnique({
-      where: { id: BigInt(category_id) },
+    // 3. 存在性检查：固定挂「银行卡」支出类目
+    const category = await prisma.category.findFirst({
+      where: { name: '银行卡', category_type: 'EXPENSE', status: 'active' },
     })
-    if (!category || category.status !== 'active') {
-      return NextResponse.json({ error: '支出类目不存在或已停用' }, { status: 400 })
-    }
-    if (category.category_type !== 'EXPENSE') {
-      return NextResponse.json({ error: '所选类目不是支出类目' }, { status: 400 })
+    if (!category) {
+      return NextResponse.json(
+        { error: '未找到启用中的「银行卡」支出类目，请在类目管理中创建' },
+        { status: 400 }
+      )
     }
 
     // 4. 业务逻辑：筛出可生成的流水（借方 + 未核算）
@@ -73,7 +74,7 @@ export async function POST(request: NextRequest) {
             expense_date: txn.post_date,
             amount: txn.amount,
             currency: txn.currency,
-            category_id: BigInt(category_id),
+            category_id: category.id,
             account_id: txn.account_id,
             summary: txn.summary || txn.counterparty_name || txn.txn_type || '银行流水',
             remark: '由银行流水生成',

@@ -55,8 +55,8 @@ const categoryTree: { type: category_type; parents: { name: string; children: st
   {
     type: category_type.EXPENSE,
     parents: [
-      { name: '运营费用', children: ['油费', '过路费', '维修保养', '租金', '工资'] },
-      { name: '财务费用', children: ['手续费', '利息支出'] },
+      // 支出按支付渠道二级直接记账，费用性质写在摘要
+      { name: '支出记录', children: ['银行卡', '信用卡/油卡', '现金', '手写支票'] },
     ],
   },
 ]

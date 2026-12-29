@@ -103,7 +103,6 @@ export function TransactionsTable() {
 
   // 下拉数据源
   const [accounts, setAccounts] = useState<AccountOption[]>([])
-  const [categories, setCategories] = useState<ExpenseCategoryOption[]>([])
 
   // 多选（仅 借方+未核算 可选，用于生成支出）
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -156,15 +155,15 @@ export function TransactionsTable() {
     void fetchTxns()
   }, [fetchTxns])
 
-  // 下拉数据源（启用中账户 + 支出叶子类目）
+  // 下拉数据源（启用中账户；生成支出固定挂「银行卡」类目，无需类目下拉）
   useEffect(() => {
-    void Promise.all([
-      fetch("/api/accounts?status=active&unlimited=true").then((r) => r.json()),
-      fetch("/api/categories?category_type=EXPENSE&leaf=true&unlimited=true").then((r) => r.json()),
-    ]).then(([accountJson, categoryJson]) => {
-      setAccounts(((accountJson as { data?: AccountOption[] }).data ?? []).map((a) => ({ ...a, id: String(a.id) })))
-      setCategories(((categoryJson as { data?: ExpenseCategoryOption[] }).data ?? []).map((c) => ({ ...c, id: String(c.id) })))
-    })
+    void fetch("/api/accounts?status=active&unlimited=true")
+      .then((r) => r.json())
+      .then((accountJson) => {
+        setAccounts(
+          ((accountJson as { data?: AccountOption[] }).data ?? []).map((a) => ({ ...a, id: String(a.id) }))
+        )
+      })
   }, [])
 
   const selectableRows = useMemo(
@@ -553,7 +552,6 @@ export function TransactionsTable() {
       <GenerateDialog
         open={generateOpen}
         onOpenChange={setGenerateOpen}
-        categories={categories}
         selectedIds={Array.from(selected)}
         selectedCount={selected.size}
         selectedAmount={selectedTotalAmount}
