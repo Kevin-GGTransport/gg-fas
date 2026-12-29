@@ -109,6 +109,11 @@ function getPageTitle(pathname: string): string {
   const titleMap: Record<string, string> = {
     "/dashboard": "工作台",
     "/dashboard/income/bills": "收入账单",
+    "/dashboard/expense/records": "支出记录",
+    "/dashboard/expense/accounts": "账户管理",
+    "/dashboard/base-data/categories": "类目管理",
+    "/dashboard/base-data/customers": "客户管理",
+    "/dashboard/system/users": "用户管理",
   }
 
   if (titleMap[pathname]) return titleMap[pathname]

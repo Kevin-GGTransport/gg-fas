@@ -1,13 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server'
 import type { Prisma } from '@prisma/client'
-import { checkAuth, handleError, serializeBigInt } from '@/lib/api/helpers'
+import {
+  addSystemFields,
+  checkAuth,
+  handleValidationError,
+  handleError,
+  requireRole,
+  serializeBigInt,
+} from '@/lib/api/helpers'
+import { WRITE_ROLES } from '@/lib/auth/permissions'
+import { categoryCreateSchema } from '@/lib/validations/category'
 import prisma from '@/lib/prisma'
 
 /**
- * 类目列表（下拉数据源）
- * GET /api/categories?category_type=INCOME&leaf=true&status=active
- * - category_type：INCOME / EXPENSE（不传则返回全部）
- * - leaf=true：只返回叶子类目（无子类目，记账挂叶子）
+ * 类目列表 / 创建
+ * GET  /api/categories?category_type=INCOME&leaf=true&status=active|all
+ * POST /api/categories（SUPER_ADMIN / ADMIN；树形类目，记账挂叶子）
  */
 export async function GET(request: NextRequest) {
   try {
@@ -21,7 +29,10 @@ export async function GET(request: NextRequest) {
     const leafOnly = searchParams.get('leaf') === 'true'
     const status = searchParams.get('status') || 'active'
 
-    const where: Prisma.categoryWhereInput = { status }
+    const where: Prisma.categoryWhereInput = {}
+    if (status === 'active' || status === 'disabled') {
+      where.status = status
+    }
     if (categoryType === 'INCOME' || categoryType === 'EXPENSE') {
       where.category_type = categoryType
     }
@@ -37,6 +48,7 @@ export async function GET(request: NextRequest) {
         category_type: true,
         sort_order: true,
         status: true,
+        remark: true,
       },
     })
 
@@ -50,5 +62,59 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ data: serializeBigInt(result), message: '查询成功' })
   } catch (error) {
     return handleError(error, '查询类目失败')
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    // 1. 权限检查（写操作）
+    const authResult = await requireRole(WRITE_ROLES)
+    if (authResult.error) return authResult.error
+
+    // 2. 解析参数
+    const body = await request.json().catch(() => null)
+
+    // 3. Zod 校验
+    const parsed = categoryCreateSchema.safeParse(body)
+    if (!parsed.success) return handleValidationError(parsed.error)
+    const data = parsed.data
+
+    // 4. 存在性检查：父类目须存在且类型一致
+    if (data.parent_id != null) {
+      const parent = await prisma.category.findUnique({
+        where: { id: BigInt(data.parent_id) },
+      })
+      if (!parent) {
+        return NextResponse.json({ error: '父类目不存在' }, { status: 400 })
+      }
+      if (parent.category_type !== data.category_type) {
+        return NextResponse.json({ error: '子类目类型须与父类目一致' }, { status: 400 })
+      }
+    }
+
+    // 5. 业务逻辑：创建
+    const createData = await addSystemFields(
+      {
+        name: data.name,
+        category_type: data.category_type,
+        parent_id: data.parent_id != null ? BigInt(data.parent_id) : null,
+        sort_order: data.sort_order,
+        status: data.status,
+        remark: data.remark ?? null,
+      },
+      authResult.user,
+      true
+    )
+    const category = await prisma.category.create({
+      data: createData as Prisma.categoryUncheckedCreateInput,
+    })
+
+    // 6. 返回响应
+    return NextResponse.json(
+      { data: serializeBigInt(category), message: '类目创建成功' },
+      { status: 201 }
+    )
+  } catch (error) {
+    return handleError(error, '创建类目失败')
   }
 }

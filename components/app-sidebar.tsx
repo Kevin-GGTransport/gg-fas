@@ -54,20 +54,20 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: "支出",
     items: [
-      { title: "支出记录", icon: ReceiptText, module: "expense", disabled: true },
-      { title: "账户管理", icon: Landmark, module: "expense", disabled: true },
+      { title: "支出记录", url: "/dashboard/expense/records", icon: ReceiptText, module: "expense" },
+      { title: "账户管理", url: "/dashboard/expense/accounts", icon: Landmark, module: "expense" },
     ],
   },
   {
     label: "基础数据",
     items: [
-      { title: "类目管理", icon: Shapes, module: "base-data", disabled: true },
-      { title: "客户管理", icon: Users, module: "base-data", disabled: true },
+      { title: "类目管理", url: "/dashboard/base-data/categories", icon: Shapes, module: "base-data" },
+      { title: "客户管理", url: "/dashboard/base-data/customers", icon: Users, module: "base-data" },
     ],
   },
   {
     label: "系统",
-    items: [{ title: "用户管理", icon: UserCog, module: "user-management", disabled: true }],
+    items: [{ title: "用户管理", url: "/dashboard/system/users", icon: UserCog, module: "user-management" }],
   },
 ]
 

@@ -36,7 +36,7 @@ export default async function DashboardPage() {
         </div>
         <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-muted-foreground">
-            收入账单已就绪；支出记录、账户管理将在后续版本开放。
+            收入账单与支出核算已就绪：收支记账、类目树、账户、客户、用户权限分配。
           </p>
           <Button asChild className="shrink-0">
             <Link href="/dashboard/income/bills">

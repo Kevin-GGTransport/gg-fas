@@ -27,13 +27,19 @@ export async function GET(request: NextRequest) {
 
     // 2. 解析参数
     const searchParams = request.nextUrl.searchParams
-    const { limit } = parsePaginationParams(searchParams, 'code', 'asc', 500)
+    const { page, limit } = parsePaginationParams(searchParams, 'code', 'asc', 500)
     const unlimited =
       searchParams.get('unlimited') === 'true' || searchParams.get('limit') === '0'
     const search = searchParams.get('search')?.trim()
+    const status = searchParams.get('status')
 
-    // 3. 查询（默认只返回启用中的客户）
-    const where: Prisma.customerWhereInput = { status: 'active' }
+    // 3. 查询（默认只返回启用中的客户；管理页传 status=all 看全部）
+    const where: Prisma.customerWhereInput = {}
+    if (status === 'active' || status === 'disabled') {
+      where.status = status
+    } else if (!status) {
+      where.status = 'active'
+    }
     if (search) {
       where.OR = [
         { code: { contains: search, mode: 'insensitive' } },
@@ -45,6 +51,7 @@ export async function GET(request: NextRequest) {
       prisma.customer.findMany({
         where,
         orderBy: { code: 'asc' },
+        skip: unlimited ? undefined : (page - 1) * limit,
         take: unlimited ? 50000 : limit,
       }),
       prisma.customer.count({ where }),
@@ -55,7 +62,7 @@ export async function GET(request: NextRequest) {
       buildPaginationResponse(
         serializeBigInt(customers) as unknown[],
         total,
-        1,
+        unlimited ? 1 : page,
         unlimited ? total : limit
       )
     )
@@ -76,7 +83,7 @@ export async function POST(request: NextRequest) {
     // 3. Zod 校验
     const parsed = customerCreateSchema.safeParse(body)
     if (!parsed.success) return handleValidationError(parsed.error)
-    const { code, name, remark } = parsed.data
+    const { code, name, remark, status } = parsed.data
 
     // 4. 存在性检查：code 查重
     const exists = await prisma.customer.findUnique({ where: { code } })
@@ -85,7 +92,11 @@ export async function POST(request: NextRequest) {
     }
 
     // 5. 业务逻辑：创建
-    const data = await addSystemFields({ code, name, remark: remark ?? null }, authResult.user, true)
+    const data = await addSystemFields(
+      { code, name, status: status ?? 'active', remark: remark ?? null },
+      authResult.user,
+      true
+    )
     const customer = await prisma.customer.create({
       data: data as Prisma.customerUncheckedCreateInput,
     })
