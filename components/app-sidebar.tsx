@@ -3,75 +3,86 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
-  ArrowDownUp,
+  ChevronRight,
   CreditCard,
+  Database,
   Landmark,
   LayoutDashboard,
   ReceiptText,
-  Shapes,
-  UserCog,
-  Users,
+  Settings,
   Wallet,
   type LucideIcon,
 } from "lucide-react"
 import { can, type PermissionModule } from "@/lib/auth/permissions"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
 } from "@/components/ui/sidebar"
 
 interface NavItem {
   title: string
-  url?: string
-  icon: LucideIcon
+  url: string
   module: PermissionModule
-  /** 占位菜单：本轮未实现，禁止点击 */
-  disabled?: boolean
 }
 
 interface NavGroup {
-  label: string
-  items: NavItem[]
+  title: string
+  icon: LucideIcon
+  module: PermissionModule
+  /** 单叶子组直接跳转（如工作台），不折叠 */
+  directUrl?: string
+  children?: NavItem[]
 }
 
 const NAV_GROUPS: NavGroup[] = [
   {
-    label: "总览",
-    items: [{ title: "工作台", url: "/dashboard", icon: LayoutDashboard, module: "dashboard" }],
+    title: "工作台",
+    icon: LayoutDashboard,
+    module: "dashboard",
+    directUrl: "/dashboard",
   },
   {
-    label: "收入",
-    items: [
-      { title: "收入账单", url: "/dashboard/income/bills", icon: Wallet, module: "income-bills" },
+    title: "收入",
+    icon: Wallet,
+    module: "income",
+    children: [{ title: "收入账单", url: "/dashboard/income/bills", module: "income-bills" }],
+  },
+  {
+    title: "支出",
+    icon: ReceiptText,
+    module: "expense",
+    children: [
+      { title: "支出记录", url: "/dashboard/expense/records", module: "expense" },
+      { title: "银行卡账单", url: "/dashboard/expense/bank-transactions", module: "expense" },
+      { title: "信用卡/油卡账单", url: "/dashboard/expense/card-transactions", module: "expense" },
+      { title: "账户管理", url: "/dashboard/expense/accounts", module: "expense" },
     ],
   },
   {
-    label: "支出",
-    items: [
-      { title: "支出记录", url: "/dashboard/expense/records", icon: ReceiptText, module: "expense" },
-      { title: "银行卡账单", url: "/dashboard/expense/bank-transactions", icon: ArrowDownUp, module: "expense" },
-      { title: "信用卡/油卡账单", url: "/dashboard/expense/card-transactions", icon: CreditCard, module: "expense" },
-      { title: "账户管理", url: "/dashboard/expense/accounts", icon: Landmark, module: "expense" },
+    title: "基础数据",
+    icon: Database,
+    module: "base-data",
+    children: [
+      { title: "类目管理", url: "/dashboard/base-data/categories", module: "base-data" },
+      { title: "客户管理", url: "/dashboard/base-data/customers", module: "base-data" },
     ],
   },
   {
-    label: "基础数据",
-    items: [
-      { title: "类目管理", url: "/dashboard/base-data/categories", icon: Shapes, module: "base-data" },
-      { title: "客户管理", url: "/dashboard/base-data/customers", icon: Users, module: "base-data" },
-    ],
-  },
-  {
-    label: "系统",
-    items: [{ title: "用户管理", url: "/dashboard/system/users", icon: UserCog, module: "user-management" }],
+    title: "系统",
+    icon: Settings,
+    module: "user-management",
+    children: [{ title: "用户管理", url: "/dashboard/system/users", module: "user-management" }],
   },
 ]
 
@@ -85,6 +96,8 @@ interface AppSidebarProps {
 
 export function AppSidebar({ user }: AppSidebarProps) {
   const pathname = usePathname()
+
+  const isActive = (url: string) => pathname === url || pathname.startsWith(`${url}/`)
 
   return (
     <Sidebar>
@@ -100,45 +113,62 @@ export function AppSidebar({ user }: AppSidebarProps) {
         </div>
       </SidebarHeader>
       <SidebarContent>
-        {NAV_GROUPS.map((group) => {
-          // 按角色过滤菜单显隐（如 VIEWER 看不到系统组）
-          const visibleItems = group.items.filter((item) => can(user.role, item.module, "read"))
-          if (visibleItems.length === 0) return null
-          return (
-            <SidebarGroup key={group.label}>
-              <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {visibleItems.map((item) => {
-                    const active = item.url
-                      ? pathname === item.url || pathname.startsWith(`${item.url}/`)
-                      : false
-                    return (
-                      <SidebarMenuItem key={item.title}>
-                        {item.disabled ? (
-                          <SidebarMenuButton disabled>
-                            <item.icon />
-                            <span>{item.title}</span>
-                            <span className="ml-auto text-[10px] text-muted-foreground/70">
-                              待开放
-                            </span>
-                          </SidebarMenuButton>
-                        ) : item.url ? (
-                          <SidebarMenuButton asChild isActive={active}>
-                            <Link href={item.url}>
-                              <item.icon />
-                              <span>{item.title}</span>
-                            </Link>
-                          </SidebarMenuButton>
-                        ) : null}
-                      </SidebarMenuItem>
-                    )
-                  })}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          )
-        })}
+        <SidebarGroup>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {NAV_GROUPS.map((group) => {
+                // 按角色过滤子项；全部不可见则整组隐藏
+                const visibleChildren = (group.children ?? []).filter((c) =>
+                  can(user.role, c.module, "read")
+                )
+                if (!group.directUrl && visibleChildren.length === 0) return null
+                if (!can(user.role, group.module, "read")) return null
+
+                // 单叶子组：直接跳转，不折叠
+                if (group.directUrl) {
+                  return (
+                    <SidebarMenuItem key={group.title}>
+                      <SidebarMenuButton asChild isActive={isActive(group.directUrl)}>
+                        <Link href={group.directUrl}>
+                          <group.icon />
+                          <span>{group.title}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )
+                }
+
+                // shadcn 官方折叠分组：Collapsible + SidebarMenuSub
+                return (
+                  <Collapsible key={group.title} defaultOpen className="group/collapsible">
+                    <SidebarMenuItem>
+                      <CollapsibleTrigger asChild>
+                        <SidebarMenuButton tooltip={group.title}>
+                          <group.icon />
+                          <span>{group.title}</span>
+                          <ChevronRight className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90" />
+                        </SidebarMenuButton>
+                      </CollapsibleTrigger>
+                      <CollapsibleContent>
+                        <SidebarMenuSub>
+                          {visibleChildren.map((child) => (
+                            <SidebarMenuSubItem key={child.title}>
+                              <SidebarMenuSubButton asChild isActive={isActive(child.url)}>
+                                <Link href={child.url}>
+                                  <span>{child.title}</span>
+                                </Link>
+                              </SidebarMenuSubButton>
+                            </SidebarMenuSubItem>
+                          ))}
+                        </SidebarMenuSub>
+                      </CollapsibleContent>
+                    </SidebarMenuItem>
+                  </Collapsible>
+                )
+              })}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
         <p className="px-2 font-mono text-[10px] text-muted-foreground/60">v0.1.0</p>
