@@ -110,8 +110,8 @@ export function CardImportDialog({
         <DialogHeader>
           <DialogTitle>导入信用卡/油卡账单</DialogTitle>
           <DialogDescription>
-            表头需含：交易日 / 记账日 / 卡号 / 商户名称 / 交易类型 / 交易金额 / 币种 /
-            人民币金额 / 摘要（多余列忽略；重复行自动跳过）
+            表头需含：交易日 / 记账日 / 卡号 / 商户名称 / 交易类型 / 交易金额 /
+            币种（缺失默认 USD）/ 摘要（多余列忽略；重复行自动跳过）
           </DialogDescription>
         </DialogHeader>
 

@@ -53,7 +53,6 @@ interface CardTxnRow {
   txn_type: string | null
   amount: string
   currency: string
-  cny_amount: string | null
   summary: string | null
   expense_id: string | null
   account: { id: string; name: string; account_type: string } | null
@@ -301,11 +300,6 @@ export function CardTransactionsTable() {
             <span className="ml-1 text-[10px] font-normal text-muted-foreground">
               {row.original.currency}
             </span>
-            {row.original.cny_amount != null && Number(row.original.amount) !== Number(row.original.cny_amount) && (
-              <span className="ml-1 text-[10px] font-normal text-muted-foreground">
-                (¥{formatAmount(row.original.cny_amount)})
-              </span>
-            )}
           </span>
         ),
       },

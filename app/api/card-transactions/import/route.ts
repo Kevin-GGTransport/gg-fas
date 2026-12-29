@@ -19,7 +19,6 @@ const HEADER_MAP: Record<string, string> = {
   交易类型: 'txn_type',
   交易金额: 'amount',
   币种: 'currency',
-  人民币金额: 'cny_amount',
   摘要: 'summary',
 }
 
@@ -34,7 +33,6 @@ interface ParsedRow {
   txn_type: string | null
   amount: number
   currency: string
-  cny_amount: number | null
   summary: string | null
 }
 
@@ -47,9 +45,11 @@ function normalizeDate(raw: string): string | null {
   return /^\d{4}-\d{2}-\d{2}$/.test(padded) ? padded : null
 }
 
+/** 卡账单全部美金：币种列缺失/为空时默认 USD */
 function normalizeCurrency(raw: string): string {
   const s = raw.trim().toUpperCase()
-  if (s === 'RMB' || s === '人民币' || s === '') return 'CNY'
+  if (s === '') return 'USD'
+  if (s === 'RMB' || s === '人民币') return 'CNY'
   return s.slice(0, 3)
 }
 
@@ -64,7 +64,7 @@ function toText(raw: string, max: number): string | null {
 }
 
 /**
- * 信用卡/油卡账单 Excel 导入
+ * 信用卡/油卡账单 Excel 导入（账单全部美金，无外币折算列；币种列缺失时默认 USD）
  * POST /api/card-transactions/import（multipart/form-data：file + account_id）
  *
  * 必须有记账日与交易金额；同账户下 记账日+交易日+金额+卡号+商户 一致视为重复跳过。
@@ -137,7 +137,6 @@ export async function POST(request: NextRequest) {
         txn_type: toText(mapped.txn_type ?? '', 50),
         amount: amountRaw,
         currency: normalizeCurrency(mapped.currency ?? ''),
-        cny_amount: mapped.cny_amount ? parseNumber(mapped.cny_amount) : null,
         summary: toText(mapped.summary ?? '', 500),
       })
     })
