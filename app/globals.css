@@ -1,0 +1,248 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --radius: 0.625rem;
+  /* 背景与前景 */
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.18 0.02 252);
+  /* 卡片 / 浮层 */
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.18 0.02 252);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.18 0.02 252);
+  /* 主色：航线蓝 #1565C0 */
+  --primary: oklch(0.47 0.17 255);
+  --primary-foreground: oklch(0.985 0 0);
+  /* 辅色：浅灰蓝 #F0F4F8 */
+  --secondary: oklch(0.96 0.006 248);
+  --secondary-foreground: oklch(0.25 0.02 250);
+  /* 弱化 */
+  --muted: oklch(0.97 0.004 248);
+  --muted-foreground: oklch(0.52 0.008 250);
+  /* 强调（悬浮态，保持浅蓝色相） */
+  --accent: oklch(0.91 0.04 252);
+  --accent-foreground: oklch(0.25 0.10 252);
+  /* 警告色：红 #E53935 */
+  --destructive: oklch(0.54 0.22 28);
+  --destructive-foreground: oklch(0.985 0 0);
+  /* 成功色：绿 #43A047（收款状态等） */
+  --success: oklch(0.56 0.15 145);
+  --success-foreground: oklch(0.985 0 0);
+  /* 强调色：橙 #F57C00 */
+  --warning: oklch(0.63 0.20 60);
+  --warning-foreground: oklch(0.985 0 0);
+  /* 边框与输入 */
+  --border: oklch(0.92 0.005 248);
+  --input: oklch(0.92 0.005 248);
+  --ring: oklch(0.47 0.17 255);
+  /* 侧边栏 */
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.18 0.02 252);
+  --sidebar-primary: oklch(0.47 0.17 255);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.90 0.03 252);
+  --sidebar-accent-foreground: oklch(0.25 0.08 252);
+  --sidebar-border: oklch(0.90 0.01 252);
+  --sidebar-ring: oklch(0.47 0.17 255);
+}
+
+.dark {
+  /* 背景与前景 */
+  --background: oklch(0.15 0.025 255);
+  --foreground: oklch(0.95 0.003 252);
+  /* 卡片 / 浮层 */
+  --card: oklch(0.19 0.025 255);
+  --card-foreground: oklch(0.95 0.003 252);
+  --popover: oklch(0.19 0.025 255);
+  --popover-foreground: oklch(0.95 0.003 252);
+  /* 主色：暗色航线蓝 */
+  --primary: oklch(0.55 0.18 252);
+  --primary-foreground: oklch(0.15 0.02 255);
+  /* 辅色 */
+  --secondary: oklch(0.22 0.02 250);
+  --secondary-foreground: oklch(0.95 0.003 252);
+  /* 弱化 */
+  --muted: oklch(0.22 0.02 250);
+  --muted-foreground: oklch(0.65 0.008 252);
+  /* 强调 */
+  --accent: oklch(0.22 0.05 252);
+  --accent-foreground: oklch(0.95 0.003 252);
+  /* 警告色 */
+  --destructive: oklch(0.55 0.18 28);
+  --destructive-foreground: oklch(0.95 0 0);
+  /* 成功色 */
+  --success: oklch(0.60 0.15 148);
+  --success-foreground: oklch(0.95 0 0);
+  /* 强调色 */
+  --warning: oklch(0.65 0.18 62);
+  --warning-foreground: oklch(0.95 0 0);
+  /* 边框与输入 */
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 12%);
+  --ring: oklch(0.50 0.16 252);
+  /* 侧边栏 */
+  --sidebar: oklch(0.15 0.025 255);
+  --sidebar-foreground: oklch(0.95 0.003 252);
+  --sidebar-primary: oklch(0.55 0.18 252);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.22 0.04 252);
+  --sidebar-accent-foreground: oklch(0.95 0.003 252);
+  --sidebar-border: oklch(1 0 0 / 12%);
+  --sidebar-ring: oklch(0.50 0.16 252);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+@layer utilities {
+  @keyframes blob {
+    0%, 100% {
+      transform: translate(0, 0) scale(1);
+    }
+    33% {
+      transform: translate(30px, -50px) scale(1.1);
+    }
+    66% {
+      transform: translate(-20px, 20px) scale(0.9);
+    }
+  }
+  .animate-blob {
+    animation: blob 7s infinite;
+  }
+  .animation-delay-2000 {
+    animation-delay: 2s;
+  }
+  .animation-delay-4000 {
+    animation-delay: 4s;
+  }
+
+  /* ============================================
+   * 专业鼠标图标 - 简洁、直观（参考 Excel/Notion）
+   * ============================================ */
+
+  /* 基础规则：默认使用系统默认光标 */
+  * {
+    cursor: default;
+  }
+
+  /* 可点击元素 - 标准指针 */
+  .cursor-pointer,
+  button:not(:disabled),
+  a:not([aria-disabled="true"]):not([href="#"]):not([href=""]),
+  [role="button"]:not([aria-disabled="true"]),
+  [onclick]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  /* 文本输入 - 文本光标 */
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="search"],
+  input[type="tel"],
+  input[type="url"],
+  input[type="number"],
+  textarea,
+  [contenteditable="true"]:not(button):not(a) {
+    cursor: text;
+  }
+
+  /* 日期/选择框 - 指针 */
+  input[type="date"],
+  input[type="datetime-local"],
+  input[type="time"],
+  input[type="month"],
+  input[type="week"],
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* 复选框和单选框 - 指针 */
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  label:has(input[type="checkbox"]:not(:disabled)),
+  label:has(input[type="radio"]:not(:disabled)) {
+    cursor: pointer;
+  }
+
+  /* 禁用状态 - 禁止操作 */
+  :disabled,
+  [disabled],
+  .cursor-not-allowed,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  /* 等待/加载中 */
+  [aria-busy="true"],
+  .loading {
+    cursor: wait;
+  }
+
+  /* 链接样式优化 */
+  a[href]:not([aria-disabled="true"]):not([href="#"]):not([href=""]) {
+    text-decoration: none;
+    transition: color 0.2s ease;
+  }
+
+  a[href]:not([aria-disabled="true"]):not([href="#"]):not([href=""]):hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  /* 修复 Next.js 开发指示器 portal 交互 */
+  nextjs-portal {
+    position: fixed !important;
+    pointer-events: auto !important;
+  }
+}

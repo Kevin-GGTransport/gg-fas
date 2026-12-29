@@ -1,0 +1,170 @@
+// gng-fas 财务核算系统
+// 约定：模型名/字段名 snake_case（模型名即表名，不用 @@map）
+// 审计字段 created_by/updated_by 只存用户 ID，不加外键（跟随 ERP 惯例）
+// 金额一律 Decimal(14,2)，主键 BigInt（API 返回前必须 serializeBigInt）
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+generator erd {
+  provider = "prisma-erd-generator"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ── 枚举 ──────────────────────────────────────────────
+
+// 用户角色（权限分配：SUPER_ADMIN 全部+用户管理 / ADMIN 业务读写 / VIEWER 只读）
+enum user_role {
+  SUPER_ADMIN
+  ADMIN
+  VIEWER
+}
+
+// 类目类型（收入/支出各一套树）
+enum category_type {
+  EXPENSE
+  INCOME
+}
+
+// 支出支付渠道（银行账单四种来源）
+enum account_type {
+  CHECK       // 公司手写支票
+  CREDIT_CARD // 公司信用卡（银行账单）
+  FUEL_CARD   // 加油卡
+  CASH        // 现金支出
+}
+
+// 收款状态
+enum receipt_status {
+  PENDING  // 未收
+  RECEIVED // 已收
+}
+
+// ── 用户（NextAuth Credentials 登录）──────────────────
+
+model users {
+  id            BigInt    @id @default(autoincrement())
+  username      String    @unique @db.VarChar(50)
+  password_hash String    @db.VarChar(255)
+  full_name     String?   @db.VarChar(100)
+  role          user_role @default(VIEWER)
+  status        String    @default("active") @db.VarChar(20)
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @default(now()) @db.Timestamptz(6)
+  created_by    BigInt?
+  updated_by    BigInt?
+}
+
+// ── 客户（收入账单维度）──────────────────────────────
+
+model customer {
+  id           BigInt   @id @default(autoincrement())
+  code         String   @unique @db.VarChar(50)
+  name         String   @db.VarChar(200)
+  status       String   @default("active") @db.VarChar(20)
+  remark       String?  @db.VarChar(500)
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime @default(now()) @db.Timestamptz(6)
+  created_by   BigInt?
+  updated_by   BigInt?
+  income_bills income_bill[]
+
+  @@index([name])
+}
+
+// ── 类目（树形：parent_id 自关联，归属可随时调整；叶子层挂记录）──
+
+model category {
+  id            BigInt        @id @default(autoincrement())
+  name          String        @db.VarChar(100)
+  parent_id     BigInt?
+  category_type category_type
+  sort_order    Int           @default(0)
+  status        String        @default("active") @db.VarChar(20)
+  remark        String?       @db.VarChar(500)
+  created_at    DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime      @default(now()) @db.Timestamptz(6)
+  created_by    BigInt?
+  updated_by    BigInt?
+  parent        category?          @relation("category_parent", fields: [parent_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  children      category[]         @relation("category_parent")
+  income_bills  income_bill[]
+  expenses      expense_expense[]
+
+  @@index([category_type, status])
+  @@index([parent_id])
+}
+
+// ── 账户（支付渠道实例：支票户/每张信用卡/每张加油卡/现金）──
+
+model account {
+  id           BigInt       @id @default(autoincrement())
+  account_type account_type
+  name         String       @db.VarChar(100)
+  account_no   String?      @db.VarChar(100)
+  bank_name    String?      @db.VarChar(100)
+  currency     String       @default("CNY") @db.VarChar(3)
+  status       String       @default("active") @db.VarChar(20)
+  remark       String?      @db.VarChar(500)
+  created_at   DateTime     @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime     @default(now()) @db.Timestamptz(6)
+  created_by   BigInt?
+  updated_by   BigInt?
+  expenses     expense_expense[]
+
+  @@index([account_type, status])
+}
+
+// ── 收入账单 ─────────────────────────────────────────
+
+model income_bill {
+  id             BigInt         @id @default(autoincrement())
+  bill_no        String         @unique @db.VarChar(50)
+  bill_date      DateTime       @db.Date
+  amount         Decimal        @db.Decimal(14, 2)
+  currency       String         @default("CNY") @db.VarChar(3)
+  summary        String?        @db.VarChar(500)
+  remark         String?        @db.VarChar(500)
+  customer_id    BigInt?
+  receipt_status receipt_status @default(PENDING)
+  category_id    BigInt
+  created_at     DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime       @default(now()) @db.Timestamptz(6)
+  created_by     BigInt?
+  updated_by     BigInt?
+  customer       customer?      @relation(fields: [customer_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  category       category       @relation(fields: [category_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([bill_date(sort: Desc)])
+  @@index([customer_id])
+  @@index([category_id])
+  @@index([receipt_status])
+}
+
+// ── 支出记录（本轮仅建表，页面/API 后续实现）──────────
+
+model expense_expense {
+  id           BigInt   @id @default(autoincrement())
+  expense_date DateTime @db.Date
+  amount       Decimal  @db.Decimal(14, 2)
+  currency     String   @default("CNY") @db.VarChar(3)
+  category_id  BigInt
+  account_id   BigInt
+  summary      String?  @db.VarChar(500)
+  remark       String?  @db.VarChar(500)
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime @default(now()) @db.Timestamptz(6)
+  created_by   BigInt?
+  updated_by   BigInt?
+  category     category @relation(fields: [category_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  account      account  @relation(fields: [account_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([expense_date(sort: Desc)])
+  @@index([category_id])
+  @@index([account_id])
+}
