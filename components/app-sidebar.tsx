@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
+  ArrowDownUp,
   Landmark,
   LayoutDashboard,
   ReceiptText,
@@ -55,6 +56,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: "支出",
     items: [
       { title: "支出记录", url: "/dashboard/expense/records", icon: ReceiptText, module: "expense" },
+      { title: "银行流水", url: "/dashboard/expense/bank-transactions", icon: ArrowDownUp, module: "expense" },
       { title: "账户管理", url: "/dashboard/expense/accounts", icon: Landmark, module: "expense" },
     ],
   },

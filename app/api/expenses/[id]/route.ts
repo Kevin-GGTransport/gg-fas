@@ -14,6 +14,7 @@ import prisma from '@/lib/prisma'
 const EXPENSE_INCLUDE = {
   category: { select: { id: true, name: true } },
   account: { select: { id: true, name: true, account_type: true } },
+  bank_transactions: { select: { id: true } },
 } satisfies Prisma.expense_expenseInclude
 
 /**

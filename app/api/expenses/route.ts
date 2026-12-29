@@ -20,6 +20,7 @@ const SORTABLE_FIELDS = ['expense_date', 'amount', 'created_at'] as const
 const EXPENSE_INCLUDE = {
   category: { select: { id: true, name: true } },
   account: { select: { id: true, name: true, account_type: true } },
+  bank_transactions: { select: { id: true } },
 } satisfies Prisma.expense_expenseInclude
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/

@@ -45,6 +45,12 @@ enum receipt_status {
   RECEIVED // 已收
 }
 
+// 银行流水借贷标识
+enum debit_credit_flag {
+  DEBIT  // 借（支出）
+  CREDIT // 贷（收入/退款）
+}
+
 // ── 用户（NextAuth Credentials 登录）──────────────────
 
 model users {
@@ -116,6 +122,7 @@ model account {
   created_by   BigInt?
   updated_by   BigInt?
   expenses     expense_expense[]
+  bank_transactions bank_transaction[]
 
   @@index([account_type, status])
 }
@@ -163,8 +170,38 @@ model expense_expense {
   updated_by   BigInt?
   category     category @relation(fields: [category_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   account      account  @relation(fields: [account_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  bank_transactions bank_transaction[]
 
   @@index([expense_date(sort: Desc)])
   @@index([category_id])
   @@index([account_id])
+}
+
+// ── 银行流水（银行卡账单导入的原始记录，勾选后生成支出）──
+
+model bank_transaction {
+  id                 BigInt           @id @default(autoincrement())
+  account_id         BigInt           // 所属银行账户（哪张卡 / 支票户）
+  post_date          DateTime         @db.Date             // 记账日期
+  currency           String           @default("CNY") @db.VarChar(3)
+  amount             Decimal          @db.Decimal(14, 2)    // 交易金额（正数，方向看借贷标识）
+  debit_credit       debit_credit_flag
+  balance            Decimal?         @db.Decimal(14, 2)    // 交易后余额
+  txn_type           String?          @db.VarChar(50)       // 交易类型（消费/手续费…）
+  counterparty_name  String?          @db.VarChar(200)      // 对方账户名
+  counterparty_account String?        @db.VarChar(100)      // 对方账号
+  summary            String?          @db.VarChar(500)      // 摘要
+  message            String?          @db.VarChar(500)      // 附言
+  channel            String?          @db.VarChar(100)      // 交易渠道
+  expense_id         BigInt?          // 关联已生成的支出记录（未核算 = null）
+  created_at         DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime         @default(now()) @db.Timestamptz(6)
+  created_by         BigInt?
+  updated_by         BigInt?
+  account            account          @relation(fields: [account_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  expense            expense_expense? @relation(fields: [expense_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([account_id, post_date(sort: Desc)])
+  @@index([expense_id])
+  @@index([debit_credit])
 }

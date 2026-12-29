@@ -45,6 +45,7 @@ interface ExpenseRow {
   account_id: string
   category: { id: string; name: string } | null
   account: { id: string; name: string; account_type: string } | null
+  bank_transactions: { id: string }[] | null
 }
 
 export interface ExpenseCategoryOption {
@@ -251,8 +252,18 @@ export function ExpenseTable() {
         accessorKey: "summary",
         header: "摘要",
         cell: ({ row }) => (
-          <span className="block max-w-48 truncate text-sm" title={row.original.summary ?? ""}>
-            {row.original.summary ?? "—"}
+          <span className="flex max-w-56 items-center gap-1.5">
+            {(row.original.bank_transactions?.length ?? 0) > 0 && (
+              <span
+                className="shrink-0 rounded border border-primary/40 bg-primary/10 px-1 text-[10px] text-primary"
+                title="由银行流水生成"
+              >
+                流水
+              </span>
+            )}
+            <span className="truncate text-sm" title={row.original.summary ?? ""}>
+              {row.original.summary ?? "—"}
+            </span>
           </span>
         ),
       },
