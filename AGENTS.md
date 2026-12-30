@@ -27,5 +27,11 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 ## 环境与数据库
 - 本地开发：本地 PostgreSQL，连接串在 `.env`（已 gitignore）
 - **线上环境：Neon PostgreSQL**（Serverless Postgres，us-west-2），完整连接串在 `.env.production`（已 gitignore，含 `sslmode=require&channel_binding=require`）
+- 线上库已初始化（2026-12-30）：5 个迁移全部应用 + 种子数据（管理员 admin/admin123、只读 viewer/viewer123，上线后务必改密）
+- 线上库操作命令：
+  - 查迁移状态：`DATABASE_URL=（.env.production 里的值） pnpm prisma migrate status`
+  - 部署迁移：`DATABASE_URL=（同上） pnpm prisma migrate deploy`
+  - 写种子数据（幂等）：`node --env-file=.env.production --import tsx prisma/seed.ts`
+- `.env.production` 已含生产 `AUTH_SECRET`；`NEXTAUTH_URL` 待确定线上域名后填写
 - 密钥、数据库连接串、密码只能放在 `.env*`（gitignored）或部署平台的环境变量中，严禁提交到 Git、写入 README/AGENTS/CLAUDE 等文档
 - Prisma 数据源：`prisma/schema.prisma` → `env("DATABASE_URL")`
