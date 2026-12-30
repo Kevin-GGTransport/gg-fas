@@ -35,3 +35,12 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - `.env.production` 已含生产 `AUTH_SECRET`；`NEXTAUTH_URL` 待确定线上域名后填写
 - 密钥、数据库连接串、密码只能放在 `.env*`（gitignored）或部署平台的环境变量中，严禁提交到 Git、写入 README/AGENTS/CLAUDE 等文档
 - Prisma 数据源：`prisma/schema.prisma` → `env("DATABASE_URL")`
+
+## Vercel 部署
+- 部署方式：Vercel 导入 GitHub 仓库 `Kevin-GGTransport/gg-fas`，框架自动识别 Next.js，构建命令走 package.json 的 `build`（`prisma generate && next build`），无需修改
+- Vercel 环境变量（Settings → Environment Variables，勾选 Production + Preview）：
+  1. `DATABASE_URL` = `.env.production` 中的 Neon 连接串
+  2. `AUTH_SECRET` = `.env.production` 中的生产密钥
+  3. `AUTH_URL` = 线上域名（可选；代码已设 `trustHost: true`，NextAuth v5 通常可自动识别，自定义域名时建议显式填写）
+- 无需 `SEED_ADMIN_PASSWORD`（仅种子脚本用，线上库已初始化完成）
+- 部署完成后用 admin/admin123 登录验证，上线后务必改密
