@@ -46,17 +46,11 @@ interface CustomerRow {
   remark: string | null
 }
 
-const PAGE_SIZE = 20
-
 export function CustomersTable() {
   const user = useCurrentUser()
   const canWrite = can(user.role, "base-data", "write")
 
-  const [data, setData] = useState<CustomerRow[]>([])
-  const [total, setTotal] = useState(0)
-  const [totalPages, setTotalPages] = useState(0)
-  const [page, setPage] = useState(1)
-  const [loading, setLoading] = useState(true)
+  const [refreshKey, setRefreshKey] = useState(0)
 
   // 筛选
   const [search, setSearch] = useState("")
@@ -68,44 +62,48 @@ export function CustomersTable() {
   const [deleting, setDeleting] = useState<CustomerRow | null>(null)
   const [deleteLoading, setDeleteLoading] = useState(false)
 
-  const fetchCustomers = useCallback(async () => {
-    setLoading(true)
-    try {
-      const params = new URLSearchParams({
-        page: String(page),
-        limit: String(PAGE_SIZE),
-        status: status || "all",
-      })
-      if (search.trim()) params.set("search", search.trim())
+  /** 查询参数（DataTable 内部取数 + 分页） */
+  const query = useMemo(
+    () => ({
+      status: status || "all",
+      ...(search.trim() ? { search: search.trim() } : {}),
+    }),
+    [search, status]
+  )
 
-      const res = await fetch(`/api/customers?${params.toString()}`)
-      if (!res.ok) {
-        const json = (await res.json().catch(() => ({}))) as { error?: string }
-        throw new Error(json.error ?? "查询失败")
+  /** 行内编辑提交（双击单元格）：字段映射 + PUT 局部更新 */
+  const handleCellEdit = useCallback(
+    async (row: CustomerRow, columnId: string, value: string) => {
+      const body: Record<string, unknown> =
+        columnId === "name" ? { name: value } : columnId === "remark" ? { remark: value || null } : {}
+      if (Object.keys(body).length === 0) return
+      try {
+        const res = await fetch(`/api/customers/${row.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+        const json = (await res.json().catch(() => ({}))) as {
+          error?: string
+          details?: { message: string }[]
+          message?: string
+        }
+        if (!res.ok) {
+          toast.error(json.details?.[0]?.message ?? json.error ?? "保存失败")
+          return
+        }
+        toast.success(json.message ?? "客户已更新")
+        setRefreshKey((k) => k + 1)
+      } catch {
+        toast.error("网络异常，请稍后重试")
       }
-      const json = (await res.json()) as {
-        data: CustomerRow[]
-        pagination: { total: number; totalPages: number }
-      }
-      setData(json.data.map((c) => ({ ...c, id: String(c.id) })))
-      setTotal(json.pagination.total)
-      setTotalPages(json.pagination.totalPages)
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "查询客户失败")
-    } finally {
-      setLoading(false)
-    }
-  }, [page, search, status])
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 筛选/分页变更后同步置 loading 再拉数，属预期级联渲染
-    void fetchCustomers()
-  }, [fetchCustomers])
+    },
+    []
+  )
 
   const handleReset = useCallback(() => {
     setSearch("")
     setStatus("")
-    setPage(1)
   }, [])
 
   const handleDelete = useCallback(async () => {
@@ -119,13 +117,13 @@ export function CustomersTable() {
       }
       toast.success(json.message ?? "客户已删除")
       setDeleting(null)
-      void fetchCustomers()
+      setRefreshKey((k) => k + 1)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "删除客户失败")
     } finally {
       setDeleteLoading(false)
     }
-  }, [deleting, fetchCustomers])
+  }, [deleting])
 
   const columns = useMemo<ColumnDef<CustomerRow, unknown>[]>(() => {
     const cols: ColumnDef<CustomerRow, unknown>[] = [
@@ -136,7 +134,11 @@ export function CustomersTable() {
           <span className="font-mono text-xs">{row.original.code}</span>
         ),
       },
-      { accessorKey: "name", header: "客户名称" },
+      {
+        accessorKey: "name",
+        header: "客户名称",
+        meta: { editable: true, editor: "text" },
+      },
       {
         accessorKey: "status",
         header: "状态",
@@ -150,6 +152,7 @@ export function CustomersTable() {
       {
         accessorKey: "remark",
         header: "备注",
+        meta: { editable: true, editor: "text" },
         cell: ({ row }) => (
           <span className="block max-w-56 truncate text-sm" title={row.original.remark ?? ""}>
             {row.original.remark ?? "—"}
@@ -162,6 +165,7 @@ export function CustomersTable() {
       cols.push({
         id: "actions",
         header: "操作",
+        meta: { pin: "right" },
         cell: ({ row }) => (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -203,7 +207,6 @@ export function CustomersTable() {
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
-              setPage(1)
             }}
             placeholder="搜索代码 / 名称"
             className="h-9 w-52 pl-8"
@@ -213,7 +216,6 @@ export function CustomersTable() {
           value={status || "ALL"}
           onValueChange={(v) => {
             setStatus(v === "ALL" ? "" : v)
-            setPage(1)
           }}
         >
           <SelectTrigger className="h-9 w-28">
@@ -253,36 +255,15 @@ export function CustomersTable() {
       {/* 表格 */}
       <DataTable
         columns={columns}
-        data={data}
-        loading={loading}
+        url="/api/customers"
+        query={query}
+        refreshKey={refreshKey}
+        transformRow={(c) => ({ ...c, id: String(c.id) })}
+        onCellEdit={canWrite ? handleCellEdit : undefined}
+        errorText="查询客户失败"
         emptyText="暂无客户，点击「新增客户」建立客户档案"
+        totalUnit="个"
       />
-
-      {/* 分页 */}
-      <div className="flex items-center justify-between px-1">
-        <p className="font-mono text-xs text-muted-foreground">共 {total} 个</p>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page <= 1 || loading}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-          >
-            上一页
-          </Button>
-          <span className="font-mono text-xs tabular-nums text-muted-foreground">
-            {page} / {Math.max(1, totalPages)}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page >= totalPages || loading}
-            onClick={() => setPage((p) => p + 1)}
-          >
-            下一页
-          </Button>
-        </div>
-      </div>
 
       {/* 新增 / 编辑弹窗 */}
       <CustomerFormDialog
@@ -292,7 +273,7 @@ export function CustomersTable() {
           if (!open) setEditing(null)
         }}
         customer={editing}
-        onSuccess={() => void fetchCustomers()}
+        onSuccess={() => setRefreshKey((k) => k + 1)}
       />
 
       {/* 删除确认 */}

@@ -49,14 +49,8 @@ interface UserRow {
   updated_at: string
 }
 
-const PAGE_SIZE = 20
-
 export function UsersTable({ currentUserId }: { currentUserId: string }) {
-  const [data, setData] = useState<UserRow[]>([])
-  const [total, setTotal] = useState(0)
-  const [totalPages, setTotalPages] = useState(0)
-  const [page, setPage] = useState(1)
-  const [loading, setLoading] = useState(true)
+  const [refreshKey, setRefreshKey] = useState(0)
 
   // 筛选
   const [search, setSearch] = useState("")
@@ -69,46 +63,20 @@ export function UsersTable({ currentUserId }: { currentUserId: string }) {
   const [deleting, setDeleting] = useState<UserRow | null>(null)
   const [deleteLoading, setDeleteLoading] = useState(false)
 
-  const fetchUsers = useCallback(async () => {
-    setLoading(true)
-    try {
-      const params = new URLSearchParams({
-        page: String(page),
-        limit: String(PAGE_SIZE),
-      })
-      if (search.trim()) params.set("search", search.trim())
-      if (roleFilter) params.set("role", roleFilter)
-      if (statusFilter) params.set("status", statusFilter)
-
-      const res = await fetch(`/api/users?${params.toString()}`)
-      if (!res.ok) {
-        const json = (await res.json().catch(() => ({}))) as { error?: string }
-        throw new Error(json.error ?? "查询失败")
-      }
-      const json = (await res.json()) as {
-        data: UserRow[]
-        pagination: { total: number; totalPages: number }
-      }
-      setData(json.data.map((u) => ({ ...u, id: String(u.id) })))
-      setTotal(json.pagination.total)
-      setTotalPages(json.pagination.totalPages)
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "查询用户失败")
-    } finally {
-      setLoading(false)
-    }
-  }, [page, search, roleFilter, statusFilter])
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 筛选/分页变更后同步置 loading 再拉数，属预期级联渲染
-    void fetchUsers()
-  }, [fetchUsers])
+  /** 查询参数（DataTable 内部取数 + 分页） */
+  const query = useMemo(
+    () => ({
+      ...(search.trim() ? { search: search.trim() } : {}),
+      ...(roleFilter ? { role: roleFilter } : {}),
+      ...(statusFilter ? { status: statusFilter } : {}),
+    }),
+    [search, roleFilter, statusFilter]
+  )
 
   const handleReset = useCallback(() => {
     setSearch("")
     setRoleFilter("")
     setStatusFilter("")
-    setPage(1)
   }, [])
 
   const handleDelete = useCallback(async () => {
@@ -122,13 +90,13 @@ export function UsersTable({ currentUserId }: { currentUserId: string }) {
       }
       toast.success(json.message ?? "用户已删除")
       setDeleting(null)
-      void fetchUsers()
+      setRefreshKey((k) => k + 1)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "删除用户失败")
     } finally {
       setDeleteLoading(false)
     }
-  }, [deleting, fetchUsers])
+  }, [deleting])
 
   const columns = useMemo<ColumnDef<UserRow, unknown>[]>(() => [
     {
@@ -183,6 +151,7 @@ export function UsersTable({ currentUserId }: { currentUserId: string }) {
     {
       id: "actions",
       header: "操作",
+      meta: { pin: "right" },
       cell: ({ row }) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -223,7 +192,6 @@ export function UsersTable({ currentUserId }: { currentUserId: string }) {
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
-              setPage(1)
             }}
             placeholder="搜索用户名 / 姓名"
             className="h-9 w-52 pl-8"
@@ -233,7 +201,6 @@ export function UsersTable({ currentUserId }: { currentUserId: string }) {
           value={roleFilter || "ALL"}
           onValueChange={(v) => {
             setRoleFilter(v === "ALL" ? "" : v)
-            setPage(1)
           }}
         >
           <SelectTrigger className="h-9 w-32">
@@ -252,7 +219,6 @@ export function UsersTable({ currentUserId }: { currentUserId: string }) {
           value={statusFilter || "ALL"}
           onValueChange={(v) => {
             setStatusFilter(v === "ALL" ? "" : v)
-            setPage(1)
           }}
         >
           <SelectTrigger className="h-9 w-28">
@@ -290,36 +256,14 @@ export function UsersTable({ currentUserId }: { currentUserId: string }) {
       {/* 表格 */}
       <DataTable
         columns={columns}
-        data={data}
-        loading={loading}
+        url="/api/users"
+        query={query}
+        refreshKey={refreshKey}
+        transformRow={(u) => ({ ...u, id: String(u.id) })}
+        errorText="查询用户失败"
         emptyText="暂无用户"
+        totalUnit="个"
       />
-
-      {/* 分页 */}
-      <div className="flex items-center justify-between px-1">
-        <p className="font-mono text-xs text-muted-foreground">共 {total} 个</p>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page <= 1 || loading}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-          >
-            上一页
-          </Button>
-          <span className="font-mono text-xs tabular-nums text-muted-foreground">
-            {page} / {Math.max(1, totalPages)}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page >= totalPages || loading}
-            onClick={() => setPage((p) => p + 1)}
-          >
-            下一页
-          </Button>
-        </div>
-      </div>
 
       {/* 新增 / 编辑弹窗 */}
       <UserFormDialog
@@ -330,7 +274,7 @@ export function UsersTable({ currentUserId }: { currentUserId: string }) {
         }}
         user={editing}
         isSelf={editing != null && editing.id === currentUserId}
-        onSuccess={() => void fetchUsers()}
+        onSuccess={() => setRefreshKey((k) => k + 1)}
       />
 
       {/* 删除确认 */}

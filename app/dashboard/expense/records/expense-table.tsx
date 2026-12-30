@@ -6,7 +6,7 @@ import type { ColumnDef } from "@tanstack/react-table"
 import { Banknote, CreditCard, Fuel, Landmark, MoreHorizontal, Plus, RotateCcw, Search } from "lucide-react"
 import { toast } from "sonner"
 import { useCurrentUser } from "@/components/dashboard-layout"
-import { DataTable, type DataTableSortState } from "@/components/data-table"
+import { DataTable } from "@/components/data-table"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -24,14 +24,15 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import {
-  Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
 import { SelectWithClear } from "@/components/ui/select-with-clear"
+import { TableCell, TableRow } from "@/components/ui/table"
 import { can } from "@/lib/auth/permissions"
+import { formatAmount } from "@/lib/format"
 import { ExpenseForm } from "./expense-form"
 
 interface ExpenseRow {
@@ -60,22 +61,12 @@ export interface AccountOption {
   account_type: string
 }
 
-const PAGE_SIZE = 20
-
 /** 账户类型：标签 + 图标（对应银行账单四种来源） */
 export const ACCOUNT_TYPE_META: Record<string, { label: string; icon: React.ComponentType<{ className?: string }> }> = {
   CHECK: { label: "支票", icon: Landmark },
   CREDIT_CARD: { label: "信用卡", icon: CreditCard },
   FUEL_CARD: { label: "加油卡", icon: Fuel },
   CASH: { label: "现金", icon: Banknote },
-}
-
-/** 金额格式化：千分位 + 两位小数 */
-function formatAmount(value: string | number): string {
-  return Number(value).toLocaleString("zh-CN", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })
 }
 
 /** 账户类型小徽章（图标 + 文本） */
@@ -95,13 +86,9 @@ export function ExpenseTable() {
   const user = useCurrentUser()
   const canWrite = can(user.role, "expense", "write")
 
-  // 列表数据与分页/排序
-  const [data, setData] = useState<ExpenseRow[]>([])
-  const [total, setTotal] = useState(0)
-  const [totalPages, setTotalPages] = useState(0)
-  const [page, setPage] = useState(1)
-  const [sort, setSort] = useState<DataTableSortState>({ field: "expense_date", order: "desc" })
-  const [loading, setLoading] = useState(true)
+  // 当前页行数据（本页合计用）+ 取数刷新键
+  const [rows, setRows] = useState<ExpenseRow[]>([])
+  const [refreshKey, setRefreshKey] = useState(0)
 
   // 筛选条件
   const [search, setSearch] = useState("")
@@ -120,46 +107,22 @@ export function ExpenseTable() {
   const [deleting, setDeleting] = useState<ExpenseRow | null>(null)
   const [deleteLoading, setDeleteLoading] = useState(false)
 
-  const fetchExpenses = useCallback(async () => {
-    setLoading(true)
-    try {
-      const params = new URLSearchParams({
-        page: String(page),
-        limit: String(PAGE_SIZE),
-        sort: sort.field,
-        order: sort.order,
-      })
-      if (search.trim()) params.set("search", search.trim())
-      if (dateFrom) params.set("date_from", dateFrom)
-      if (dateTo) params.set("date_to", dateTo)
-      if (categoryId) params.set("category_id", categoryId)
-      if (accountId) params.set("account_id", accountId)
+  /** 查询参数（DataTable 内部取数 + 分页 + 排序） */
+  const query = useMemo(
+    () => ({
+      ...(search.trim() ? { search: search.trim() } : {}),
+      ...(dateFrom ? { date_from: dateFrom } : {}),
+      ...(dateTo ? { date_to: dateTo } : {}),
+      ...(categoryId ? { category_id: categoryId } : {}),
+      ...(accountId ? { account_id: accountId } : {}),
+    }),
+    [search, dateFrom, dateTo, categoryId, accountId]
+  )
 
-      const res = await fetch(`/api/expenses?${params.toString()}`)
-      if (!res.ok) {
-        const json = (await res.json().catch(() => ({}))) as { error?: string }
-        throw new Error(json.error ?? "查询失败")
-      }
-      const json = (await res.json()) as {
-        data: ExpenseRow[]
-        pagination: { total: number; totalPages: number }
-      }
-      setData(json.data)
-      setTotal(json.pagination.total)
-      setTotalPages(json.pagination.totalPages)
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "查询支出失败")
-    } finally {
-      setLoading(false)
-    }
-  }, [page, sort, search, dateFrom, dateTo, categoryId, accountId])
+  /** 本页金额合计（KDesign 式合计行） */
+  const pageTotal = useMemo(() => rows.reduce((sum, r) => sum + Number(r.amount), 0), [rows])
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 筛选/分页变更后同步置 loading 再拉数，属预期级联渲染
-    void fetchExpenses()
-  }, [fetchExpenses])
-
-  // 下拉数据源（支出叶子类目 + 启用中账户）
+  // 下拉数据源（支出叶子条目 + 启用中账户）
   useEffect(() => {
     void Promise.all([
       fetch("/api/categories?category_type=EXPENSE&leaf=true&unlimited=true").then((r) => r.json()),
@@ -170,14 +133,39 @@ export function ExpenseTable() {
     })
   }, [])
 
-  const handleSortChange = useCallback((field: string) => {
-    setSort((prev) =>
-      prev.field === field
-        ? { field, order: prev.order === "asc" ? "desc" : "asc" }
-        : { field, order: "desc" }
-    )
-    setPage(1)
-  }, [])
+  /** 行内编辑提交（双击单元格）：字段映射 + PUT 局部更新 */
+  const handleCellEdit = useCallback(
+    async (row: ExpenseRow, columnId: string, value: string) => {
+      const body: Record<string, unknown> =
+        columnId === "amount"
+          ? { amount: Number(value) }
+          : columnId === "summary"
+            ? { summary: value || null }
+            : {}
+      if (Object.keys(body).length === 0) return
+      try {
+        const res = await fetch(`/api/expenses/${row.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+        const json = (await res.json().catch(() => ({}))) as {
+          error?: string
+          details?: { message: string }[]
+          message?: string
+        }
+        if (!res.ok) {
+          toast.error(json.details?.[0]?.message ?? json.error ?? "保存失败")
+          return
+        }
+        toast.success(json.message ?? "支出已更新")
+        setRefreshKey((k) => k + 1)
+      } catch {
+        toast.error("网络异常，请稍后重试")
+      }
+    },
+    []
+  )
 
   const handleReset = useCallback(() => {
     setSearch("")
@@ -185,7 +173,6 @@ export function ExpenseTable() {
     setDateTo("")
     setCategoryId("")
     setAccountId("")
-    setPage(1)
   }, [])
 
   const handleDelete = useCallback(async () => {
@@ -199,13 +186,13 @@ export function ExpenseTable() {
       }
       toast.success(json.message ?? "支出已删除")
       setDeleting(null)
-      void fetchExpenses()
+      setRefreshKey((k) => k + 1)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "删除支出失败")
     } finally {
       setDeleteLoading(false)
     }
-  }, [deleting, fetchExpenses])
+  }, [deleting])
 
   const columns = useMemo<ColumnDef<ExpenseRow, unknown>[]>(() => {
     const cols: ColumnDef<ExpenseRow, unknown>[] = [
@@ -219,7 +206,7 @@ export function ExpenseTable() {
       },
       {
         id: "category",
-        header: "支出类目",
+        header: "支出条目",
         cell: ({ row }) => row.original.category?.name ?? "—",
       },
       {
@@ -239,7 +226,7 @@ export function ExpenseTable() {
         accessorKey: "amount",
         header: "金额",
         enableSorting: true,
-        meta: { align: "right" },
+        meta: { align: "right", editable: true, editor: "number" },
         cell: ({ row }) => (
           <span className="font-mono text-sm font-medium tabular-nums">
             {formatAmount(row.original.amount)}
@@ -252,6 +239,7 @@ export function ExpenseTable() {
       {
         accessorKey: "summary",
         header: "摘要",
+        meta: { editable: true, editor: "text" },
         cell: ({ row }) => (
           <span className="flex max-w-56 items-center gap-1.5">
             {((row.original.bank_transactions?.length ?? 0) + (row.original.card_transactions?.length ?? 0)) > 0 && (
@@ -274,6 +262,7 @@ export function ExpenseTable() {
       cols.push({
         id: "actions",
         header: "操作",
+        meta: { pin: "right" },
         cell: ({ row }) => (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -315,7 +304,6 @@ export function ExpenseTable() {
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
-              setPage(1)
             }}
             placeholder="搜索摘要 / 备注"
             className="h-9 w-52 pl-8"
@@ -326,7 +314,6 @@ export function ExpenseTable() {
           value={dateFrom}
           onChange={(e) => {
             setDateFrom(e.target.value)
-            setPage(1)
           }}
           className="h-9 w-36"
           aria-label="支出日期起"
@@ -337,7 +324,6 @@ export function ExpenseTable() {
           value={dateTo}
           onChange={(e) => {
             setDateTo(e.target.value)
-            setPage(1)
           }}
           className="h-9 w-36"
           aria-label="支出日期止"
@@ -346,11 +332,10 @@ export function ExpenseTable() {
           value={categoryId || null}
           onValueChange={(v) => {
             setCategoryId(v ?? "")
-            setPage(1)
           }}
         >
           <SelectTrigger className="h-9 w-40">
-            <SelectValue placeholder="全部类目" />
+            <SelectValue placeholder="全部条目" />
           </SelectTrigger>
           <SelectContent>
             {categories.map((c) => (
@@ -364,7 +349,6 @@ export function ExpenseTable() {
           value={accountId || null}
           onValueChange={(v) => {
             setAccountId(v ?? "")
-            setPage(1)
           }}
         >
           <SelectTrigger className="h-9 w-40">
@@ -406,38 +390,28 @@ export function ExpenseTable() {
       {/* 表格 */}
       <DataTable
         columns={columns}
-        data={data}
-        loading={loading}
+        url="/api/expenses"
+        query={query}
+        defaultSort={{ field: "expense_date", order: "desc" }}
+        refreshKey={refreshKey}
+        onRowsChange={setRows}
+        onCellEdit={canWrite ? handleCellEdit : undefined}
+        errorText="查询支出失败"
         emptyText="暂无支出记录，点击「新增支出」录入第一笔支出"
-        sort={sort}
-        onSortChange={handleSortChange}
+        footer={
+          rows.length > 0 ? (
+            <TableRow className="total-rule-strong">
+              <TableCell colSpan={3} className="text-left font-medium">
+                本页合计
+              </TableCell>
+              <TableCell className="text-right font-mono font-semibold tabular-nums">
+                {formatAmount(pageTotal)}
+              </TableCell>
+              <TableCell colSpan={1 + (canWrite ? 1 : 0)} />
+            </TableRow>
+          ) : undefined
+        }
       />
-
-      {/* 分页 */}
-      <div className="flex items-center justify-between px-1">
-        <p className="font-mono text-xs text-muted-foreground">共 {total} 笔</p>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page <= 1 || loading}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-          >
-            上一页
-          </Button>
-          <span className="font-mono text-xs tabular-nums text-muted-foreground">
-            {page} / {Math.max(1, totalPages)}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page >= totalPages || loading}
-            onClick={() => setPage((p) => p + 1)}
-          >
-            下一页
-          </Button>
-        </div>
-      </div>
 
       {/* 新增 / 编辑弹窗 */}
       <ExpenseForm
@@ -449,7 +423,7 @@ export function ExpenseTable() {
         expense={editing}
         categories={categories}
         accounts={accounts}
-        onSuccess={() => void fetchExpenses()}
+        onSuccess={() => setRefreshKey((k) => k + 1)}
       />
 
       {/* 删除确认 */}

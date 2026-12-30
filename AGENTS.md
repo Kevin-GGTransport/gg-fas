@@ -15,3 +15,17 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+# 项目记忆（Project Memory）
+
+## Git / GitHub
+- 远程仓库：https://github.com/Kevin-GGTransport/gg-fas.git（origin，主分支 master）
+- GitHub 账号邮箱：15620636416@163.com
+- GitHub 凭据已存入本机 macOS 钥匙串（git credential helper = osxkeychain），**绝不写入仓库文件或文档**
+- 任何提交前必须确认 `.gitignore` 生效：`.env*` 一律不入库，仅 `.env.example` 模板例外
+
+## 环境与数据库
+- 本地开发：本地 PostgreSQL，连接串在 `.env`（已 gitignore）
+- **线上环境：Neon PostgreSQL**（Serverless Postgres，us-west-2），完整连接串在 `.env.production`（已 gitignore，含 `sslmode=require&channel_binding=require`）
+- 密钥、数据库连接串、密码只能放在 `.env*`（gitignored）或部署平台的环境变量中，严禁提交到 Git、写入 README/AGENTS/CLAUDE 等文档
+- Prisma 数据源：`prisma/schema.prisma` → `env("DATABASE_URL")`

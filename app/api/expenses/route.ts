@@ -106,15 +106,15 @@ export async function POST(request: NextRequest) {
     if (!parsed.success) return handleValidationError(parsed.error)
     const data = parsed.data
 
-    // 4. 存在性检查：类目须为启用中的支出类目；账户须为启用中
+    // 4. 存在性检查：条目须为启用中的支出条目；账户须为启用中
     const category = await prisma.category.findUnique({
       where: { id: BigInt(data.category_id) },
     })
     if (!category || category.status !== 'active') {
-      return NextResponse.json({ error: '支出类目不存在或已停用' }, { status: 400 })
+      return NextResponse.json({ error: '支出条目不存在或已停用' }, { status: 400 })
     }
     if (category.category_type !== 'EXPENSE') {
-      return NextResponse.json({ error: '所选类目不是支出类目' }, { status: 400 })
+      return NextResponse.json({ error: '所选条目不是支出条目' }, { status: 400 })
     }
     const account = await prisma.account.findUnique({
       where: { id: BigInt(data.account_id) },

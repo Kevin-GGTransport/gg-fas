@@ -20,8 +20,8 @@ const CARD_INCLUDE = {
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
 /**
- * 信用卡/油卡流水列表
- * GET /api/card-transactions?account_id=&date_from=&date_to=&status=pending|linked&search=
+ * 信用卡流水列表（类别由账户类型推导：FUEL_CARD = 油卡，CREDIT_CARD = 普通信用卡）
+ * GET /api/card-transactions?account_id=&account_type=CREDIT_CARD|FUEL_CARD&date_from=&date_to=&status=pending|linked&search=
  */
 export async function GET(request: NextRequest) {
   try {
@@ -38,6 +38,7 @@ export async function GET(request: NextRequest) {
     const { page, limit, order } = pagination
 
     const accountId = searchParams.get('account_id')
+    const accountType = searchParams.get('account_type')
     const dateFrom = searchParams.get('date_from')
     const dateTo = searchParams.get('date_to')
     const status = searchParams.get('status')
@@ -47,6 +48,9 @@ export async function GET(request: NextRequest) {
     const where: Prisma.card_transactionWhereInput = {}
     if (accountId && /^\d+$/.test(accountId)) {
       where.account_id = BigInt(accountId)
+    }
+    if (accountType === 'CREDIT_CARD' || accountType === 'FUEL_CARD') {
+      where.account = { account_type: accountType }
     }
     if (DATE_PATTERN.test(dateFrom ?? '') || DATE_PATTERN.test(dateTo ?? '')) {
       where.post_date = {}
@@ -84,6 +88,6 @@ export async function GET(request: NextRequest) {
       buildPaginationResponse(serializeBigInt(txns) as unknown[], total, page, limit)
     )
   } catch (error) {
-    return handleError(error, '查询信用卡/油卡流水失败')
+    return handleError(error, '查询信用卡流水失败')
   }
 }

@@ -3,11 +3,21 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * ─────────────────────────────────────────────────────────────
+ *  GNG-FAS · 账房朱墨设计系统
+ *  概念：摊开的账本 —— 墨色封面（侧栏）+ 暖纸账页（内容区），
+ *  由一根朱砂线（传统账页红栏线）贯穿；卡片如纸页堆叠，
+ *  硬边投影 + 细边框 + 锐利圆角，金额用等宽数字。
+ * ─────────────────────────────────────────────────────────────
+ */
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-geist-sans), "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Noto Serif SC", "Noto Sans SC", var(--font-geist-sans), serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -37,101 +47,134 @@
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
+  /* 朱砂：签名色（印章、账页红栏线、双线合计） */
+  --color-cinnabar: var(--cinnabar);
+  --color-cinnabar-foreground: var(--cinnabar-foreground);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
   --radius-xl: calc(var(--radius) + 4px);
 }
 
 :root {
-  --radius: 0.625rem;
-  /* 背景与前景 */
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.18 0.02 252);
-  /* 卡片 / 浮层 */
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.18 0.02 252);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.18 0.02 252);
-  /* 主色：航线蓝 #1565C0 */
-  --primary: oklch(0.47 0.17 255);
-  --primary-foreground: oklch(0.985 0 0);
-  /* 辅色：浅灰蓝 #F0F4F8 */
-  --secondary: oklch(0.96 0.006 248);
-  --secondary-foreground: oklch(0.25 0.02 250);
+  --radius: 0.375rem;
+
+  /* ── 动效令牌（「纸页翻动」动效语言）──────────────────
+   * 时长：fast=反馈（hover/按压） base=状态（展开/收起） slow=入场
+   * 缓动：enter=减速落纸  exit=加速翻页  press=按压回弹
+   * 只动 transform/opacity/grid-rows（合成器友好），动效须传达含义 */
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-slow: 320ms;
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.55, 0, 1, 0.45);
+  --ease-press: cubic-bezier(0.34, 1.4, 0.64, 1);
+
+  /* 纸 · 账页底色（暖灰纸，非纯白） */
+  --background: oklch(0.966 0.006 95);
+  --foreground: oklch(0.24 0.012 80);
+
+  /* 明纸 · 卡片/表格浮层，像放在桌面上的纸页 */
+  --card: oklch(0.988 0.003 95);
+  --card-foreground: oklch(0.24 0.012 80);
+  --popover: oklch(0.988 0.003 95);
+  --popover-foreground: oklch(0.24 0.012 80);
+
+  /* 靛青 · 钢笔墨蓝（银行存折蓝），承担主按钮/链接/焦点 */
+  --primary: oklch(0.38 0.09 245);
+  --primary-foreground: oklch(0.97 0.005 95);
+
+  /* 纸灰 · 次级操作 */
+  --secondary: oklch(0.925 0.008 95);
+  --secondary-foreground: oklch(0.32 0.03 245);
+
   /* 弱化 */
-  --muted: oklch(0.97 0.004 248);
-  --muted-foreground: oklch(0.52 0.008 250);
-  /* 强调（悬浮态，保持浅蓝色相） */
-  --accent: oklch(0.91 0.04 252);
-  --accent-foreground: oklch(0.25 0.10 252);
-  /* 警告色：红 #E53935 */
-  --destructive: oklch(0.54 0.22 28);
+  --muted: oklch(0.94 0.005 95);
+  --muted-foreground: oklch(0.50 0.015 80);
+
+  /* 朱砂 · 印章红，悬浮态呈淡朱，选中态文字转深朱 */
+  --accent: oklch(0.905 0.035 38);
+  --accent-foreground: oklch(0.45 0.14 32);
+
+  /* 绛红 · 删除/危险，与主色靛青明确区分 */
+  --destructive: oklch(0.48 0.19 27);
   --destructive-foreground: oklch(0.985 0 0);
-  /* 成功色：绿 #43A047（收款状态等） */
-  --success: oklch(0.56 0.15 145);
+
+  /* 松绿 · 已收/启用（财会印章绿） */
+  --success: oklch(0.45 0.09 155);
   --success-foreground: oklch(0.985 0 0);
-  /* 强调色：橙 #F57C00 */
-  --warning: oklch(0.63 0.20 60);
+
+  /* 琥珀 · 警示 */
+  --warning: oklch(0.55 0.12 70);
   --warning-foreground: oklch(0.985 0 0);
-  /* 边框与输入 */
-  --border: oklch(0.92 0.005 248);
-  --input: oklch(0.92 0.005 248);
-  --ring: oklch(0.47 0.17 255);
-  /* 侧边栏 */
-  --sidebar: oklch(1 0 0);
-  --sidebar-foreground: oklch(0.18 0.02 252);
-  --sidebar-primary: oklch(0.47 0.17 255);
+
+  /* 边框：细铅笔线 */
+  --border: oklch(0.865 0.008 95);
+  --input: oklch(0.865 0.008 95);
+  --ring: oklch(0.38 0.09 245);
+
+  /* 朱砂（全局签名色） */
+  --cinnabar: oklch(0.50 0.16 32);
+  --cinnabar-foreground: oklch(0.985 0 0);
+
+  /* 侧栏 · 墨蓝账本封面 */
+  --sidebar: oklch(0.245 0.045 245);
+  --sidebar-foreground: oklch(0.93 0.01 95);
+  --sidebar-primary: var(--cinnabar);
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.90 0.03 252);
-  --sidebar-accent-foreground: oklch(0.25 0.08 252);
-  --sidebar-border: oklch(0.90 0.01 252);
-  --sidebar-ring: oklch(0.47 0.17 255);
+  --sidebar-accent: oklch(0.315 0.055 245);
+  --sidebar-accent-foreground: oklch(0.96 0.008 95);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: var(--cinnabar);
 }
 
 .dark {
-  /* 背景与前景 */
-  --background: oklch(0.15 0.025 255);
-  --foreground: oklch(0.95 0.003 252);
-  /* 卡片 / 浮层 */
-  --card: oklch(0.19 0.025 255);
-  --card-foreground: oklch(0.95 0.003 252);
-  --popover: oklch(0.19 0.025 255);
-  --popover-foreground: oklch(0.95 0.003 252);
-  /* 主色：暗色航线蓝 */
-  --primary: oklch(0.55 0.18 252);
-  --primary-foreground: oklch(0.15 0.02 255);
-  /* 辅色 */
-  --secondary: oklch(0.22 0.02 250);
-  --secondary-foreground: oklch(0.95 0.003 252);
-  /* 弱化 */
-  --muted: oklch(0.22 0.02 250);
-  --muted-foreground: oklch(0.65 0.008 252);
-  /* 强调 */
-  --accent: oklch(0.22 0.05 252);
-  --accent-foreground: oklch(0.95 0.003 252);
-  /* 警告色 */
+  /* 夜账 · 墨蓝夜纸 */
+  --background: oklch(0.175 0.02 245);
+  --foreground: oklch(0.91 0.008 95);
+
+  --card: oklch(0.215 0.025 245);
+  --card-foreground: oklch(0.91 0.008 95);
+  --popover: oklch(0.215 0.025 245);
+  --popover-foreground: oklch(0.91 0.008 95);
+
+  --primary: oklch(0.68 0.1 245);
+  --primary-foreground: oklch(0.17 0.03 245);
+
+  --secondary: oklch(0.26 0.025 245);
+  --secondary-foreground: oklch(0.91 0.008 95);
+
+  --muted: oklch(0.25 0.022 245);
+  --muted-foreground: oklch(0.64 0.02 95);
+
+  --accent: oklch(0.30 0.06 35);
+  --accent-foreground: oklch(0.88 0.09 35);
+
   --destructive: oklch(0.55 0.18 28);
   --destructive-foreground: oklch(0.95 0 0);
-  /* 成功色 */
-  --success: oklch(0.60 0.15 148);
+
+  --success: oklch(0.58 0.10 155);
   --success-foreground: oklch(0.95 0 0);
-  /* 强调色 */
-  --warning: oklch(0.65 0.18 62);
+
+  --warning: oklch(0.65 0.12 70);
   --warning-foreground: oklch(0.95 0 0);
-  /* 边框与输入 */
+
   --border: oklch(1 0 0 / 12%);
-  --input: oklch(1 0 0 / 12%);
-  --ring: oklch(0.50 0.16 252);
-  /* 侧边栏 */
-  --sidebar: oklch(0.15 0.025 255);
-  --sidebar-foreground: oklch(0.95 0.003 252);
-  --sidebar-primary: oklch(0.55 0.18 252);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.22 0.04 252);
-  --sidebar-accent-foreground: oklch(0.95 0.003 252);
-  --sidebar-border: oklch(1 0 0 / 12%);
-  --sidebar-ring: oklch(0.50 0.16 252);
+  --input: oklch(1 0 0 / 14%);
+  --ring: oklch(0.68 0.1 245);
+
+  --cinnabar: oklch(0.62 0.16 32);
+  --cinnabar-foreground: oklch(0.95 0 0);
+
+  /* 封面 · 更深的夜墨 */
+  --sidebar: oklch(0.155 0.025 245);
+  --sidebar-foreground: oklch(0.90 0.01 95);
+  --sidebar-primary: var(--cinnabar);
+  --sidebar-primary-foreground: oklch(0.95 0 0);
+  --sidebar-accent: oklch(0.23 0.04 245);
+  --sidebar-accent-foreground: oklch(0.95 0.008 95);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: var(--cinnabar);
 }
 
 @layer base {
@@ -141,9 +184,195 @@
   body {
     @apply bg-background text-foreground;
   }
+  ::selection {
+    background: color-mix(in oklab, var(--cinnabar) 22%, transparent);
+  }
 }
 
 @layer utilities {
+  /* ── 账页元素 ────────────────────────────────────── */
+
+  /* 账页横线：2rem 一行的浅色横格 */
+  .ledger-lines {
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent calc(2rem - 1px),
+      color-mix(in oklab, var(--cinnabar) 14%, transparent) calc(2rem - 1px),
+      color-mix(in oklab, var(--cinnabar) 14%, transparent) 2rem
+    );
+  }
+
+  /* 账页红栏线：左侧竖向朱砂线（传统账页边栏） */
+  .ledger-spine::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 1.25rem;
+    inset-block: 0;
+    width: 1.5px;
+    background: color-mix(in oklab, var(--cinnabar) 75%, transparent);
+  }
+
+  /* 双线合计：会计「合计线用双线」惯例 */
+  .total-rule {
+    border-top: 1px solid var(--border);
+    box-shadow: inset 0 2px 0 -1px var(--border);
+  }
+  .total-rule-strong {
+    border-top: 3px double color-mix(in oklab, var(--cinnabar) 55%, var(--border));
+  }
+
+  /* 固定列边缘投影：横向滚动时提示列被钉住（KDesign 固定列习惯） */
+  .pin-shadow-left {
+    box-shadow: -8px 0 10px -10px color-mix(in oklab, var(--foreground) 45%, transparent);
+  }
+  .pin-shadow-right {
+    box-shadow: 8px 0 10px -10px color-mix(in oklab, var(--foreground) 45%, transparent);
+  }
+
+  /* 朱砂印章：方形章 + 微旋转，用于登录页/工作台印记 */
+  .seal {
+    align-items: center;
+    justify-content: center;
+    border: 2.5px solid var(--cinnabar);
+    color: var(--cinnabar);
+    font-family: var(--font-serif);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: 0.08em;
+    transform: rotate(-3deg);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--cinnabar) 30%, transparent);
+    user-select: none;
+  }
+
+  /* 纸页投影：硬边落影，像纸叠在桌面上 */
+  .paper-shadow {
+    box-shadow:
+      0 1px 0 0 color-mix(in oklab, var(--foreground) 8%, transparent),
+      0 2px 0 -1px color-mix(in oklab, var(--foreground) 5%, transparent);
+  }
+
+  /* ── 交互动效（纸页翻动）────────────────────────────── */
+
+  /* 印章按压：按下微缩，松手回弹 */
+  .press {
+    transition: transform var(--motion-fast) var(--ease-press);
+  }
+  .press:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+
+  /* 纸页掀起：指尖掠过，纸角轻抬、落影加深 */
+  .paper-lift {
+    transition:
+      transform var(--motion-fast) var(--ease-enter),
+      box-shadow var(--motion-fast) var(--ease-enter);
+  }
+  .paper-lift:hover {
+    transform: translateY(-1px);
+    box-shadow:
+      0 1px 0 0 color-mix(in oklab, var(--foreground) 8%, transparent),
+      0 2px 0 -1px color-mix(in oklab, var(--foreground) 5%, transparent),
+      0 8px 20px -12px color-mix(in oklab, var(--foreground) 35%, transparent);
+  }
+
+  /* 落纸入场：新内容像一页纸轻轻落在桌上 */
+  @keyframes fall-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  .fade-up {
+    animation: fall-in var(--motion-slow) var(--ease-enter) both;
+  }
+
+  /* 错峰序列：列表/卡片依次落纸（30ms/项，封顶 8 项避免拖沓） */
+  .stagger > * {
+    animation: fall-in var(--motion-slow) var(--ease-enter) both;
+  }
+  .stagger > *:nth-child(2) { animation-delay: 30ms; }
+  .stagger > *:nth-child(3) { animation-delay: 60ms; }
+  .stagger > *:nth-child(4) { animation-delay: 90ms; }
+  .stagger > *:nth-child(5) { animation-delay: 120ms; }
+  .stagger > *:nth-child(6) { animation-delay: 150ms; }
+  .stagger > *:nth-child(7) { animation-delay: 180ms; }
+  .stagger > *:nth-child(n + 8) { animation-delay: 210ms; }
+
+  /* 账页摊开/合上：高度走 grid-rows 过渡（动画在内层包裹上，避开 Radix 测量）
+   * 摊开减速落纸、合上加速翻页且更快；收起后延迟隐藏保住退出动画 */
+  .collapsible-drop {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition: grid-template-rows var(--motion-base) var(--ease-enter);
+  }
+  [data-slot="collapsible-content"][data-state="closed"] > .collapsible-drop {
+    grid-template-rows: 0fr;
+    visibility: hidden;
+    transition:
+      grid-template-rows calc(var(--motion-base) * 0.75) var(--ease-exit),
+      visibility 0s calc(var(--motion-base) * 0.75);
+  }
+  .collapsible-drop > * {
+    min-height: 0;
+    overflow: hidden;
+    opacity: 1;
+    transition: opacity var(--motion-base) var(--ease-enter);
+  }
+  [data-slot="collapsible-content"][data-state="closed"] > .collapsible-drop > * {
+    opacity: 0;
+    transition: opacity calc(var(--motion-base) * 0.75) var(--ease-exit);
+  }
+
+  /* 朱砂栏线：表格行悬停时左侧红栏线滑入（账页红栏线的回声） */
+  .row-glide {
+    position: relative;
+    transition: background-color var(--motion-fast) var(--ease-enter);
+  }
+  .row-glide::after {
+    content: "";
+    position: absolute;
+    inset-block: 1px;
+    left: 0;
+    width: 2px;
+    background: color-mix(in oklab, var(--cinnabar) 85%, transparent);
+    transform: scaleY(0);
+    transform-origin: top;
+    transition: transform var(--motion-base) var(--ease-enter);
+  }
+  .row-glide:hover::after {
+    transform: scaleY(1);
+  }
+
+  /* 尊重减弱动态偏好：交互立即到位，不播放装饰动效 */
+  @media (prefers-reduced-motion: reduce) {
+    .press,
+    .paper-lift,
+    .row-glide,
+    .row-glide::after,
+    .collapsible-drop,
+    .collapsible-drop > * {
+      transition: none;
+    }
+    .press:active:not(:disabled) {
+      transform: none;
+    }
+    .paper-lift:hover {
+      transform: none;
+      box-shadow:
+        0 1px 0 0 color-mix(in oklab, var(--foreground) 8%, transparent),
+        0 2px 0 -1px color-mix(in oklab, var(--foreground) 5%, transparent);
+    }
+    .row-glide:hover::after {
+      transform: scaleY(1);
+    }
+    .fade-up,
+    .stagger > *,
+    .animate-blob {
+      animation: none;
+    }
+  }
+
   @keyframes blob {
     0%, 100% {
       transform: translate(0, 0) scale(1);
@@ -165,16 +394,12 @@
     animation-delay: 4s;
   }
 
-  /* ============================================
-   * 专业鼠标图标 - 简洁、直观（参考 Excel/Notion）
-   * ============================================ */
+  /* ── 光标（保持原有行为） ─────────────────────────── */
 
-  /* 基础规则：默认使用系统默认光标 */
   * {
     cursor: default;
   }
 
-  /* 可点击元素 - 标准指针 */
   .cursor-pointer,
   button:not(:disabled),
   a:not([aria-disabled="true"]):not([href="#"]):not([href=""]),
@@ -183,7 +408,6 @@
     cursor: pointer;
   }
 
-  /* 文本输入 - 文本光标 */
   input[type="text"],
   input[type="email"],
   input[type="password"],
@@ -196,7 +420,6 @@
     cursor: text;
   }
 
-  /* 日期/选择框 - 指针 */
   input[type="date"],
   input[type="datetime-local"],
   input[type="time"],
@@ -206,7 +429,6 @@
     cursor: pointer;
   }
 
-  /* 复选框和单选框 - 指针 */
   input[type="checkbox"]:not(:disabled),
   input[type="radio"]:not(:disabled),
   label:has(input[type="checkbox"]:not(:disabled)),
@@ -214,7 +436,6 @@
     cursor: pointer;
   }
 
-  /* 禁用状态 - 禁止操作 */
   :disabled,
   [disabled],
   .cursor-not-allowed,
@@ -223,16 +444,14 @@
     opacity: 0.6;
   }
 
-  /* 等待/加载中 */
   [aria-busy="true"],
   .loading {
     cursor: wait;
   }
 
-  /* 链接样式优化 */
   a[href]:not([aria-disabled="true"]):not([href="#"]):not([href=""]) {
     text-decoration: none;
-    transition: color 0.2s ease;
+    transition: color var(--motion-fast) var(--ease-enter);
   }
 
   a[href]:not([aria-disabled="true"]):not([href="#"]):not([href=""]):hover {

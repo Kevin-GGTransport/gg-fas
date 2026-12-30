@@ -7,13 +7,14 @@ import {
   ArrowDownToLine,
   CheckCheck,
   CreditCard,
+  Fuel,
   MoreHorizontal,
   RotateCcw,
   Search,
 } from "lucide-react"
 import { toast } from "sonner"
 import { useCurrentUser } from "@/components/dashboard-layout"
-import { DataTable, type DataTableSortState } from "@/components/data-table"
+import { DataTable } from "@/components/data-table"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -40,7 +41,9 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { SelectWithClear } from "@/components/ui/select-with-clear"
+import { TableCell, TableRow } from "@/components/ui/table"
 import { can } from "@/lib/auth/permissions"
+import { formatAmount } from "@/lib/format"
 import { CardGenerateDialog, CardImportDialog } from "./card-dialogs"
 
 interface CardTxnRow {
@@ -64,29 +67,36 @@ interface AccountOption {
   account_type: string
 }
 
-const PAGE_SIZE = 20
-
-function formatAmount(value: string | number): string {
-  return Number(value).toLocaleString("zh-CN", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })
+/** 卡类别徽章：油卡（账户 FUEL_CARD）/ 普通信用卡（账户 CREDIT_CARD） */
+function CardTypeBadge({ type }: { type: string | undefined }) {
+  if (type === "FUEL_CARD") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-[2px] border border-warning/50 bg-warning/10 px-1.5 py-0.5 text-[11px] text-warning">
+        <Fuel className="size-3" />
+        油卡
+      </span>
+    )
+  }
+  return (
+    <span className="inline-flex items-center gap-1 rounded-[2px] border bg-muted/60 px-1.5 py-0.5 text-[11px] text-muted-foreground">
+      <CreditCard className="size-3" />
+      普通信用卡
+    </span>
+  )
 }
 
 export function CardTransactionsTable() {
   const user = useCurrentUser()
   const canWrite = can(user.role, "expense", "write")
 
-  const [data, setData] = useState<CardTxnRow[]>([])
-  const [total, setTotal] = useState(0)
-  const [totalPages, setTotalPages] = useState(0)
-  const [page, setPage] = useState(1)
-  const [sort, setSort] = useState<DataTableSortState>({ field: "post_date", order: "desc" })
-  const [loading, setLoading] = useState(true)
+  // 当前页行数据（多选 / 本页合计用）+ 取数刷新键
+  const [rows, setRows] = useState<CardTxnRow[]>([])
+  const [refreshKey, setRefreshKey] = useState(0)
 
   // 筛选
   const [search, setSearch] = useState("")
   const [accountId, setAccountId] = useState("")
+  const [cardType, setCardType] = useState("")
   const [dateFrom, setDateFrom] = useState("")
   const [dateTo, setDateTo] = useState("")
   const [status, setStatus] = useState("")
@@ -103,59 +113,44 @@ export function CardTransactionsTable() {
   const [deleting, setDeleting] = useState<CardTxnRow | null>(null)
   const [deleteLoading, setDeleteLoading] = useState(false)
 
-  const fetchTxns = useCallback(async () => {
-    setLoading(true)
-    try {
-      const params = new URLSearchParams({
-        page: String(page),
-        limit: String(PAGE_SIZE),
-        sort: sort.field,
-        order: sort.order,
-      })
-      if (search.trim()) params.set("search", search.trim())
-      if (accountId) params.set("account_id", accountId)
-      if (dateFrom) params.set("date_from", dateFrom)
-      if (dateTo) params.set("date_to", dateTo)
-      if (status) params.set("status", status)
+  /** 查询参数（DataTable 内部取数 + 分页 + 排序） */
+  const query = useMemo(
+    () => ({
+      ...(search.trim() ? { search: search.trim() } : {}),
+      ...(accountId ? { account_id: accountId } : {}),
+      ...(cardType ? { account_type: cardType } : {}),
+      ...(dateFrom ? { date_from: dateFrom } : {}),
+      ...(dateTo ? { date_to: dateTo } : {}),
+      ...(status ? { status } : {}),
+    }),
+    [search, accountId, cardType, dateFrom, dateTo, status]
+  )
 
-      const res = await fetch(`/api/card-transactions?${params.toString()}`)
-      if (!res.ok) {
-        const json = (await res.json().catch(() => ({}))) as { error?: string }
-        throw new Error(json.error ?? "查询失败")
-      }
-      const json = (await res.json()) as {
-        data: CardTxnRow[]
-        pagination: { total: number; totalPages: number }
-      }
-      setData(json.data.map((t) => ({ ...t, id: String(t.id) })))
-      setTotal(json.pagination.total)
-      setTotalPages(json.pagination.totalPages)
-      setSelected(new Set())
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "查询流水失败")
-    } finally {
-      setLoading(false)
-    }
-  }, [page, sort, search, accountId, dateFrom, dateTo, status])
+  /** 行数据到达：同步给选中集与本页合计 */
+  const handleRowsChange = useCallback((nextRows: CardTxnRow[]) => {
+    setRows(nextRows)
+    setSelected(new Set())
+  }, [])
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 筛选/分页变更后同步置 loading 再拉数，属预期级联渲染
-    void fetchTxns()
-  }, [fetchTxns])
+  /** 本页金额合计（KDesign 式合计行） */
+  const pageTotal = useMemo(() => rows.reduce((sum, r) => sum + Number(r.amount), 0), [rows])
 
   useEffect(() => {
     void fetch("/api/accounts?status=active&unlimited=true")
       .then((r) => r.json())
       .then((accountJson) => {
         setAccounts(
-          ((accountJson as { data?: AccountOption[] }).data ?? []).map((a) => ({ ...a, id: String(a.id) }))
+          ((accountJson as { data?: AccountOption[] }).data ?? [])
+            .map((a) => ({ ...a, id: String(a.id) }))
+            // 卡流水只挂信用卡 / 加油卡账户，下拉不混入现金 / 支票户
+            .filter((a) => a.account_type === "CREDIT_CARD" || a.account_type === "FUEL_CARD")
         )
       })
   }, [])
 
   const selectableRows = useMemo(
-    () => data.filter((t) => Number(t.amount) > 0 && t.expense_id == null),
-    [data]
+    () => rows.filter((t) => Number(t.amount) > 0 && t.expense_id == null),
+    [rows]
   )
 
   const toggleAll = useCallback(() => {
@@ -177,17 +172,46 @@ export function CardTransactionsTable() {
   }, [])
 
   const selectedTotalAmount = useMemo(
-    () => data.filter((t) => selected.has(t.id)).reduce((sum, t) => sum + Number(t.amount), 0),
-    [data, selected]
+    () => rows.filter((t) => selected.has(t.id)).reduce((sum, t) => sum + Number(t.amount), 0),
+    [rows, selected]
+  )
+
+  /** 行内编辑提交（双击单元格）：描述性字段局部更新（金额/日期属账单原文不开放） */
+  const handleCellEdit = useCallback(
+    async (row: CardTxnRow, columnId: string, value: string) => {
+      const fields = ["card_no", "merchant_name", "txn_type", "summary"]
+      if (!fields.includes(columnId)) return
+      try {
+        const res = await fetch(`/api/card-transactions/${row.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ [columnId]: value || null }),
+        })
+        const json = (await res.json().catch(() => ({}))) as {
+          error?: string
+          details?: { message: string }[]
+          message?: string
+        }
+        if (!res.ok) {
+          toast.error(json.details?.[0]?.message ?? json.error ?? "保存失败")
+          return
+        }
+        toast.success(json.message ?? "流水已更新")
+        setRefreshKey((k) => k + 1)
+      } catch {
+        toast.error("网络异常，请稍后重试")
+      }
+    },
+    []
   )
 
   const handleReset = useCallback(() => {
     setSearch("")
     setAccountId("")
+    setCardType("")
     setDateFrom("")
     setDateTo("")
     setStatus("")
-    setPage(1)
   }, [])
 
   const handleDelete = useCallback(async () => {
@@ -201,13 +225,13 @@ export function CardTransactionsTable() {
       }
       toast.success(json.message ?? "流水已删除")
       setDeleting(null)
-      void fetchTxns()
+      setRefreshKey((k) => k + 1)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "删除流水失败")
     } finally {
       setDeleteLoading(false)
     }
-  }, [deleting, fetchTxns])
+  }, [deleting])
 
   const columns = useMemo<ColumnDef<CardTxnRow, unknown>[]>(() => {
     const cols: ColumnDef<CardTxnRow, unknown>[] = []
@@ -215,6 +239,7 @@ export function CardTransactionsTable() {
     if (canWrite) {
       cols.push({
         id: "select",
+        meta: { pin: "left" },
         header: () => (
           <Checkbox
             aria-label="全选可生成流水的行"
@@ -269,8 +294,14 @@ export function CardTransactionsTable() {
         ),
       },
       {
+        id: "category",
+        header: "类别",
+        cell: ({ row }) => <CardTypeBadge type={row.original.account?.account_type} />,
+      },
+      {
         accessorKey: "card_no",
         header: "卡号",
+        meta: { editable: true, editor: "text" },
         cell: ({ row }) => (
           <span className="font-mono text-xs">{row.original.card_no ?? "—"}</span>
         ),
@@ -278,6 +309,7 @@ export function CardTransactionsTable() {
       {
         accessorKey: "merchant_name",
         header: "商户名称",
+        meta: { editable: true, editor: "text" },
         cell: ({ row }) => (
           <span className="block max-w-44 truncate text-sm" title={row.original.merchant_name ?? ""}>
             {row.original.merchant_name ?? "—"}
@@ -287,6 +319,7 @@ export function CardTransactionsTable() {
       {
         accessorKey: "txn_type",
         header: "交易类型",
+        meta: { editable: true, editor: "text" },
         cell: ({ row }) => row.original.txn_type ?? "—",
       },
       {
@@ -306,6 +339,7 @@ export function CardTransactionsTable() {
       {
         accessorKey: "summary",
         header: "摘要",
+        meta: { editable: true, editor: "text" },
         cell: ({ row }) => (
           <span className="block max-w-40 truncate text-sm" title={row.original.summary ?? ""}>
             {row.original.summary ?? "—"}
@@ -331,6 +365,7 @@ export function CardTransactionsTable() {
       cols.push({
         id: "actions",
         header: "操作",
+        meta: { pin: "right" },
         cell: ({ row }) => (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -364,7 +399,6 @@ export function CardTransactionsTable() {
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
-              setPage(1)
             }}
             placeholder="搜索商户 / 卡号 / 摘要"
             className="h-9 w-48 pl-8"
@@ -374,7 +408,6 @@ export function CardTransactionsTable() {
           value={accountId || null}
           onValueChange={(v) => {
             setAccountId(v ?? "")
-            setPage(1)
           }}
         >
           <SelectTrigger className="h-9 w-44">
@@ -388,12 +421,26 @@ export function CardTransactionsTable() {
             ))}
           </SelectContent>
         </SelectWithClear>
+        <Select
+          value={cardType || "ALL"}
+          onValueChange={(v) => {
+            setCardType(v === "ALL" ? "" : v)
+          }}
+        >
+          <SelectTrigger className="h-9 w-32">
+            <SelectValue placeholder="类别" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">全部类别</SelectItem>
+            <SelectItem value="CREDIT_CARD">普通信用卡</SelectItem>
+            <SelectItem value="FUEL_CARD">油卡</SelectItem>
+          </SelectContent>
+        </Select>
         <Input
           type="date"
           value={dateFrom}
           onChange={(e) => {
             setDateFrom(e.target.value)
-            setPage(1)
           }}
           className="h-9 w-36"
           aria-label="记账日起"
@@ -404,7 +451,6 @@ export function CardTransactionsTable() {
           value={dateTo}
           onChange={(e) => {
             setDateTo(e.target.value)
-            setPage(1)
           }}
           className="h-9 w-36"
           aria-label="记账日止"
@@ -413,7 +459,6 @@ export function CardTransactionsTable() {
           value={status || "ALL"}
           onValueChange={(v) => {
             setStatus(v === "ALL" ? "" : v)
-            setPage(1)
           }}
         >
           <SelectTrigger className="h-9 w-28">
@@ -465,52 +510,37 @@ export function CardTransactionsTable() {
       {/* 表格 */}
       <DataTable
         columns={columns}
-        data={data}
-        loading={loading}
-        emptyText="暂无流水，点击「导入账单」导入信用卡/油卡账单"
-        sort={sort}
-        onSortChange={(field) => {
-          setSort((prev) =>
-            prev.field === field
-              ? { field, order: prev.order === "asc" ? "desc" : "asc" }
-              : { field, order: "desc" }
-          )
-          setPage(1)
-        }}
+        url="/api/card-transactions"
+        query={query}
+        defaultSort={{ field: "post_date", order: "desc" }}
+        refreshKey={refreshKey}
+        transformRow={(t) => ({ ...t, id: String(t.id) })}
+        onRowsChange={handleRowsChange}
+        onCellEdit={canWrite ? handleCellEdit : undefined}
+        errorText="查询流水失败"
+        emptyText="暂无流水，点击「导入账单」导入信用卡账单"
+        totalUnit="条"
+        footer={
+          rows.length > 0 ? (
+            <TableRow className="total-rule-strong">
+              <TableCell colSpan={8} className="text-left font-medium">
+                本页合计
+              </TableCell>
+              <TableCell className="text-right font-mono font-semibold tabular-nums">
+                {formatAmount(pageTotal)}
+              </TableCell>
+              <TableCell colSpan={1 + (canWrite ? 2 : 0)} />
+            </TableRow>
+          ) : undefined
+        }
       />
-
-      {/* 分页 */}
-      <div className="flex items-center justify-between px-1">
-        <p className="font-mono text-xs text-muted-foreground">共 {total} 条</p>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page <= 1 || loading}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-          >
-            上一页
-          </Button>
-          <span className="font-mono text-xs tabular-nums text-muted-foreground">
-            {page} / {Math.max(1, totalPages)}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page >= totalPages || loading}
-            onClick={() => setPage((p) => p + 1)}
-          >
-            下一页
-          </Button>
-        </div>
-      </div>
 
       {/* 弹窗组 */}
       <CardImportDialog
         open={importOpen}
         onOpenChange={setImportOpen}
         accounts={accounts}
-        onSuccess={() => void fetchTxns()}
+        onSuccess={() => setRefreshKey((k) => k + 1)}
       />
       <CardGenerateDialog
         open={generateOpen}
@@ -518,7 +548,7 @@ export function CardTransactionsTable() {
         selectedIds={Array.from(selected)}
         selectedCount={selected.size}
         selectedAmount={selectedTotalAmount}
-        onSuccess={() => void fetchTxns()}
+        onSuccess={() => setRefreshKey((k) => k + 1)}
       />
 
       {/* 删除确认 */}

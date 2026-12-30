@@ -15,7 +15,7 @@ import prisma from '@/lib/prisma'
  * POST /api/bank-transactions/generate-expense { ids: number[] }
  *
  * 规则：仅 借方（DEBIT）且未核算（expense_id 为空）的流水可生成；
- * 类目固定挂「银行卡」二级类目（支出记录 → 银行卡）；
+ * 条目固定挂「银行卡」二级条目（支出记录 → 银行卡）；
  * 支出 = 记账日期/金额/币种/账户 取自流水，摘要取 摘要→对方账户名→交易类型 兜底；
  * 整批 $transaction 保证原子性（逐条 create 以取回 id 与流水建立关联）。
  */
@@ -31,13 +31,13 @@ export async function POST(request: NextRequest) {
     if (!parsed.success) return handleValidationError(parsed.error)
     const { ids } = parsed.data
 
-    // 3. 存在性检查：固定挂「银行卡」支出类目
+    // 3. 存在性检查：固定挂「银行卡」支出条目
     const category = await prisma.category.findFirst({
       where: { name: '银行卡', category_type: 'EXPENSE', status: 'active' },
     })
     if (!category) {
       return NextResponse.json(
-        { error: '未找到启用中的「银行卡」支出类目，请在类目管理中创建' },
+        { error: '未找到启用中的「银行卡」支出条目，请在条目管理中创建' },
         { status: 400 }
       )
     }

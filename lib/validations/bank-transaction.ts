@@ -42,7 +42,7 @@ export const bankTxnUpdateSchema = bankTxnCreateSchema.partial()
 export type BankTxnCreateInput = z.infer<typeof bankTxnCreateSchema>
 export type BankTxnUpdateInput = z.infer<typeof bankTxnUpdateSchema>
 
-/** 勾选流水批量生成支出（类目固定挂「银行卡」，对齐二级直接记账结构） */
+/** 勾选流水批量生成支出（条目固定挂「银行卡」，对齐二级直接记账结构） */
 export const generateExpenseSchema = z.object({
   ids: z
     .array(z.number().int().positive())

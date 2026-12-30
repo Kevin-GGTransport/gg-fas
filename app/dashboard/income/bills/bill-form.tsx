@@ -292,7 +292,7 @@ export function BillForm({
               </div>
 
               <div className="space-y-2">
-                <Label>收入类目 *</Label>
+                <Label>收入条目 *</Label>
                 <Controller
                   control={control}
                   name="category_id"
@@ -302,7 +302,7 @@ export function BillForm({
                       onValueChange={(v) => field.onChange(v ? Number(v) : undefined)}
                     >
                       <SelectTrigger>
-                        <SelectValue placeholder="选择收入类目" />
+                        <SelectValue placeholder="选择收入条目" />
                       </SelectTrigger>
                       <SelectContent>
                         {categories.map((c) => (

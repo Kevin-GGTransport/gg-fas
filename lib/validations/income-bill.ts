@@ -22,7 +22,7 @@ export const incomeBillCreateSchema = z.object({
   remark: z.string().max(500, '备注长度不能超过 500 字').optional().nullable(),
   customer_id: z.number().int().positive('客户不正确').optional().nullable(),
   receipt_status: z.enum(RECEIPT_STATUS_OPTIONS, { error: '收款状态不正确' }),
-  category_id: z.number({ error: '请选择收入类目' }).int().positive('请选择收入类目'),
+  category_id: z.number({ error: '请选择收入条目' }).int().positive('请选择收入条目'),
 })
 
 export const incomeBillUpdateSchema = incomeBillCreateSchema.partial()

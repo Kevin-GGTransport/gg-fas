@@ -5,7 +5,7 @@ import { addSystemFields, handleError, requireRole } from '@/lib/api/helpers'
 import { WRITE_ROLES } from '@/lib/auth/permissions'
 import prisma from '@/lib/prisma'
 
-/** 信用卡/油卡账单表头 → 字段映射（含常见别名） */
+/** 信用卡账单表头 → 字段映射（含常见别名） */
 const HEADER_MAP: Record<string, string> = {
   交易日: 'txn_date',
   交易日期: 'txn_date',
@@ -64,7 +64,7 @@ function toText(raw: string, max: number): string | null {
 }
 
 /**
- * 信用卡/油卡账单 Excel 导入（账单全部美金，无外币折算列；币种列缺失时默认 USD）
+ * 信用卡账单 Excel 导入（账单全部美金，无外币折算列；币种列缺失时默认 USD）
  * POST /api/card-transactions/import（multipart/form-data：file + account_id）
  *
  * 必须有记账日与交易金额；同账户下 记账日+交易日+金额+卡号+商户 一致视为重复跳过。
@@ -196,6 +196,6 @@ export async function POST(request: NextRequest) {
       message: `导入完成：新增 ${inserted} 条，跳过重复 ${skipped} 条，失败 ${errors.length} 条`,
     })
   } catch (error) {
-    return handleError(error, '导入信用卡/油卡账单失败')
+    return handleError(error, '导入信用卡账单失败')
   }
 }

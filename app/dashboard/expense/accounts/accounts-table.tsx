@@ -54,8 +54,6 @@ interface AccountRow {
   remark: string | null
 }
 
-const PAGE_SIZE = 20
-
 const ACCOUNT_TYPE_LABELS: Record<string, string> = {
   CHECK: "支票",
   CREDIT_CARD: "信用卡",
@@ -81,11 +79,7 @@ export function AccountsTable() {
   const user = useCurrentUser()
   const canWrite = can(user.role, "expense", "write")
 
-  const [data, setData] = useState<AccountRow[]>([])
-  const [total, setTotal] = useState(0)
-  const [totalPages, setTotalPages] = useState(0)
-  const [page, setPage] = useState(1)
-  const [loading, setLoading] = useState(true)
+  const [refreshKey, setRefreshKey] = useState(0)
 
   // 筛选
   const [search, setSearch] = useState("")
@@ -98,46 +92,53 @@ export function AccountsTable() {
   const [deleting, setDeleting] = useState<AccountRow | null>(null)
   const [deleteLoading, setDeleteLoading] = useState(false)
 
-  const fetchAccounts = useCallback(async () => {
-    setLoading(true)
-    try {
-      const params = new URLSearchParams({
-        page: String(page),
-        limit: String(PAGE_SIZE),
-      })
-      if (search.trim()) params.set("search", search.trim())
-      if (accountType) params.set("account_type", accountType)
-      if (status) params.set("status", status)
+  /** 查询参数（DataTable 内部取数 + 分页） */
+  const query = useMemo(
+    () => ({
+      ...(search.trim() ? { search: search.trim() } : {}),
+      ...(accountType ? { account_type: accountType } : {}),
+      ...(status ? { status } : {}),
+    }),
+    [search, accountType, status]
+  )
 
-      const res = await fetch(`/api/accounts?${params.toString()}`)
-      if (!res.ok) {
-        const json = (await res.json().catch(() => ({}))) as { error?: string }
-        throw new Error(json.error ?? "查询失败")
+  /** 行内编辑提交（双击单元格）：字段映射 + PUT 局部更新 */
+  const handleCellEdit = useCallback(
+    async (row: AccountRow, columnId: string, value: string) => {
+      const fields = ["name", "account_no", "bank_name", "remark"]
+      if (!fields.includes(columnId)) return
+      const body: Record<string, unknown> =
+        columnId === "remark" || columnId === "account_no" || columnId === "bank_name"
+          ? { [columnId]: value || null }
+          : { [columnId]: value }
+      try {
+        const res = await fetch(`/api/accounts/${row.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+        const json = (await res.json().catch(() => ({}))) as {
+          error?: string
+          details?: { message: string }[]
+          message?: string
+        }
+        if (!res.ok) {
+          toast.error(json.details?.[0]?.message ?? json.error ?? "保存失败")
+          return
+        }
+        toast.success(json.message ?? "账户已更新")
+        setRefreshKey((k) => k + 1)
+      } catch {
+        toast.error("网络异常，请稍后重试")
       }
-      const json = (await res.json()) as {
-        data: AccountRow[]
-        pagination: { total: number; totalPages: number }
-      }
-      setData(json.data)
-      setTotal(json.pagination.total)
-      setTotalPages(json.pagination.totalPages)
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "查询账户失败")
-    } finally {
-      setLoading(false)
-    }
-  }, [page, search, accountType, status])
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 筛选/分页变更后同步置 loading 再拉数，属预期级联渲染
-    void fetchAccounts()
-  }, [fetchAccounts])
+    },
+    []
+  )
 
   const handleReset = useCallback(() => {
     setSearch("")
     setAccountType("")
     setStatus("")
-    setPage(1)
   }, [])
 
   const handleDelete = useCallback(async () => {
@@ -151,13 +152,13 @@ export function AccountsTable() {
       }
       toast.success(json.message ?? "账户已删除")
       setDeleting(null)
-      void fetchAccounts()
+      setRefreshKey((k) => k + 1)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "删除账户失败")
     } finally {
       setDeleteLoading(false)
     }
-  }, [deleting, fetchAccounts])
+  }, [deleting])
 
   const columns = useMemo<ColumnDef<AccountRow, unknown>[]>(() => {
     const cols: ColumnDef<AccountRow, unknown>[] = [
@@ -170,10 +171,15 @@ export function AccountsTable() {
           </Badge>
         ),
       },
-      { accessorKey: "name", header: "账户名称" },
+      {
+        accessorKey: "name",
+        header: "账户名称",
+        meta: { editable: true, editor: "text" },
+      },
       {
         accessorKey: "account_no",
         header: "账号",
+        meta: { editable: true, editor: "text" },
         cell: ({ row }) => (
           <span className="font-mono text-xs">{row.original.account_no ?? "—"}</span>
         ),
@@ -181,6 +187,7 @@ export function AccountsTable() {
       {
         accessorKey: "bank_name",
         header: "银行",
+        meta: { editable: true, editor: "text" },
         cell: ({ row }) => row.original.bank_name ?? "—",
       },
       {
@@ -203,6 +210,7 @@ export function AccountsTable() {
       {
         accessorKey: "remark",
         header: "备注",
+        meta: { editable: true, editor: "text" },
         cell: ({ row }) => (
           <span className="block max-w-40 truncate text-sm" title={row.original.remark ?? ""}>
             {row.original.remark ?? "—"}
@@ -215,6 +223,7 @@ export function AccountsTable() {
       cols.push({
         id: "actions",
         header: "操作",
+        meta: { pin: "right" },
         cell: ({ row }) => (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -256,7 +265,6 @@ export function AccountsTable() {
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
-              setPage(1)
             }}
             placeholder="搜索名称 / 账号 / 银行"
             className="h-9 w-56 pl-8"
@@ -266,7 +274,6 @@ export function AccountsTable() {
           value={accountType || "ALL"}
           onValueChange={(v) => {
             setAccountType(v === "ALL" ? "" : v)
-            setPage(1)
           }}
         >
           <SelectTrigger className="h-9 w-32">
@@ -285,7 +292,6 @@ export function AccountsTable() {
           value={status || "ALL"}
           onValueChange={(v) => {
             setStatus(v === "ALL" ? "" : v)
-            setPage(1)
           }}
         >
           <SelectTrigger className="h-9 w-28">
@@ -325,36 +331,14 @@ export function AccountsTable() {
       {/* 表格 */}
       <DataTable
         columns={columns}
-        data={data}
-        loading={loading}
+        url="/api/accounts"
+        query={query}
+        refreshKey={refreshKey}
+        onCellEdit={canWrite ? handleCellEdit : undefined}
+        errorText="查询账户失败"
         emptyText="暂无账户，点击「新增账户」建立支票户 / 信用卡 / 加油卡 / 现金账户"
+        totalUnit="个"
       />
-
-      {/* 分页 */}
-      <div className="flex items-center justify-between px-1">
-        <p className="font-mono text-xs text-muted-foreground">共 {total} 个</p>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page <= 1 || loading}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-          >
-            上一页
-          </Button>
-          <span className="font-mono text-xs tabular-nums text-muted-foreground">
-            {page} / {Math.max(1, totalPages)}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page >= totalPages || loading}
-            onClick={() => setPage((p) => p + 1)}
-          >
-            下一页
-          </Button>
-        </div>
-      </div>
 
       {/* 新增 / 编辑弹窗 */}
       <AccountFormDialog
@@ -364,7 +348,7 @@ export function AccountsTable() {
           if (!open) setEditing(null)
         }}
         account={editing}
-        onSuccess={() => void fetchAccounts()}
+        onSuccess={() => setRefreshKey((k) => k + 1)}
       />
 
       {/* 删除确认 */}

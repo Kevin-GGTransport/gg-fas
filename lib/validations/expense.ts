@@ -15,7 +15,7 @@ export const expenseCreateSchema = z.object({
     .positive('金额必须大于 0')
     .refine(twoDecimals, '金额最多两位小数'),
   currency: z.enum(CURRENCY_OPTIONS, { error: '币种不正确' }),
-  category_id: z.number({ error: '请选择支出类目' }).int().positive('请选择支出类目'),
+  category_id: z.number({ error: '请选择支出条目' }).int().positive('请选择支出条目'),
   account_id: z.number({ error: '请选择付款账户' }).int().positive('请选择付款账户'),
   summary: z.string().max(500, '摘要长度不能超过 500 字').optional().nullable(),
   remark: z.string().max(500, '备注长度不能超过 500 字').optional().nullable(),

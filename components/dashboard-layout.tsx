@@ -45,24 +45,29 @@ export function DashboardLayout({ children, user }: DashboardLayoutProps) {
     <SidebarProvider defaultOpen={true} className="min-h-0 h-dvh overflow-hidden">
       <div className="flex h-dvh min-h-0 w-full overflow-hidden">
         <AppSidebar user={user} />
+        {/* 朱砂装订线：账本封面与账页之间的那根红线 */}
+        <div aria-hidden className="hidden w-[2px] shrink-0 bg-cinnabar/80 md:block" />
         <SidebarInset className="min-h-0 min-w-0">
           {/* 顶部导航栏 */}
           <header
             aria-label="系统导航"
-            className="sticky top-0 z-40 flex h-16 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60"
+            className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4"
           >
             <div className="flex flex-1 items-center gap-4">
               <SidebarTrigger className="-ml-1" />
-              <div className="hidden items-center gap-2 text-sm text-muted-foreground md:flex">
-                <span className="font-medium text-foreground">{getPageTitle(pathname)}</span>
+              <div className="hidden items-center gap-2.5 md:flex">
+                <span aria-hidden className="h-3.5 w-[3px] rounded-full bg-cinnabar/80" />
+                <h1 className="font-serif text-[15px] font-semibold tracking-tight text-foreground">
+                  {getPageTitle(pathname)}
+                </h1>
               </div>
             </div>
 
             {/* 右侧：用户信息和退出 */}
             <div className="flex items-center gap-2">
               <div className="hidden items-center gap-2 sm:flex">
-                <Avatar className="h-8 w-8">
-                  <AvatarFallback className="bg-gradient-to-br from-primary to-primary/80 text-xs text-white">
+                <Avatar className="h-8 w-8 rounded-[4px]">
+                  <AvatarFallback className="rounded-[4px] border border-cinnabar/40 bg-cinnabar/10 font-serif text-xs font-semibold text-cinnabar">
                     {user.name?.[0]?.toUpperCase() || user.username?.[0]?.toUpperCase() || "U"}
                   </AvatarFallback>
                 </Avatar>
@@ -111,9 +116,9 @@ function getPageTitle(pathname: string): string {
     "/dashboard/income/bills": "收入账单",
     "/dashboard/expense/records": "支出记录",
     "/dashboard/expense/bank-transactions": "银行卡账单",
-    "/dashboard/expense/card-transactions": "信用卡/油卡账单",
+    "/dashboard/expense/card-transactions": "信用卡账单",
     "/dashboard/expense/accounts": "账户管理",
-    "/dashboard/base-data/categories": "类目管理",
+    "/dashboard/base-data/categories": "条目管理",
     "/dashboard/base-data/customers": "客户管理",
     "/dashboard/system/users": "用户管理",
   }

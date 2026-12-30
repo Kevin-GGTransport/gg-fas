@@ -12,9 +12,9 @@ import { categoryUpdateSchema } from '@/lib/validations/category'
 import prisma from '@/lib/prisma'
 
 /**
- * 类目操作（支持随时调整归属：改父类目）
+ * 条目操作（支持随时调整归属：改父条目）
  * PUT    /api/categories/[id]（SUPER_ADMIN / ADMIN；防环：父不能是自己或其后代）
- * DELETE /api/categories/[id]（有子类目或被账单/支出引用时 409 禁删）
+ * DELETE /api/categories/[id]（有子条目或被账单/支出引用时 409 禁删）
  */
 export async function PUT(
   request: NextRequest,
@@ -29,13 +29,13 @@ export async function PUT(
     const { id } = await params
     const categoryId = Number(id)
     if (!Number.isInteger(categoryId) || categoryId <= 0) {
-      return NextResponse.json({ error: '类目 ID 不正确' }, { status: 400 })
+      return NextResponse.json({ error: '条目 ID 不正确' }, { status: 400 })
     }
 
     // 3. 存在性检查
     const existing = await prisma.category.findUnique({ where: { id: BigInt(categoryId) } })
     if (!existing) {
-      return NextResponse.json({ error: '类目不存在' }, { status: 404 })
+      return NextResponse.json({ error: '条目不存在' }, { status: 404 })
     }
 
     // 4. Zod 校验（全字段可选）
@@ -44,7 +44,7 @@ export async function PUT(
     if (!parsed.success) return handleValidationError(parsed.error)
     const data = parsed.data
 
-    // 5. 业务逻辑：改类型时的校验（须与父、与现有子类目一致，避免破坏树一致性）
+    // 5. 业务逻辑：改类型时的校验（须与父、与现有子条目一致，避免破坏树一致性）
     if (data.category_type !== undefined && data.category_type !== existing.category_type) {
       const newType = data.category_type
       const effectiveParentId =
@@ -55,7 +55,7 @@ export async function PUT(
         const parent = await prisma.category.findUnique({ where: { id: effectiveParentId } })
         if (parent && parent.category_type !== newType) {
           return NextResponse.json(
-            { error: '类目类型须与父类目一致' },
+            { error: '条目类型须与父条目一致' },
             { status: 400 }
           )
         }
@@ -65,7 +65,7 @@ export async function PUT(
       })
       if (mismatchedChildren > 0) {
         return NextResponse.json(
-          { error: `有 ${mismatchedChildren} 个子类目类型不一致，请先调整子类目` },
+          { error: `有 ${mismatchedChildren} 个子条目类型不一致，请先调整子条目` },
           { status: 400 }
         )
       }
@@ -75,27 +75,28 @@ export async function PUT(
     if (data.parent_id !== undefined && data.parent_id != null) {
       const parentId = BigInt(data.parent_id)
       if (parentId === BigInt(categoryId)) {
-        return NextResponse.json({ error: '父类目不能是自身' }, { status: 400 })
+        return NextResponse.json({ error: '父条目不能是自身' }, { status: 400 })
       }
       const parent = await prisma.category.findUnique({ where: { id: parentId } })
       if (!parent) {
-        return NextResponse.json({ error: '父类目不存在' }, { status: 400 })
+        return NextResponse.json({ error: '父条目不存在' }, { status: 400 })
       }
       const targetType = data.category_type ?? existing.category_type
       if (parent.category_type !== targetType) {
-        return NextResponse.json({ error: '子类目类型须与父类目一致' }, { status: 400 })
+        return NextResponse.json({ error: '子条目类型须与父条目一致' }, { status: 400 })
       }
       // 防环：沿 parent 链向上找，若遇到自身说明新父是自己的后代
       const descendants = await collectDescendantIds(BigInt(categoryId))
       if (descendants.has(parentId)) {
         return NextResponse.json(
-          { error: '不能把类目挂到自己的子类目下' },
+          { error: '不能把条目挂到自己的子条目下' },
           { status: 400 }
         )
       }
     }
 
     const updateData: Record<string, unknown> = {}
+    if (data.code !== undefined) updateData.code = data.code || null
     if (data.name !== undefined) updateData.name = data.name
     if (data.category_type !== undefined) updateData.category_type = data.category_type
     if (data.parent_id !== undefined) {
@@ -112,9 +113,9 @@ export async function PUT(
     })
 
     // 6. 返回响应
-    return NextResponse.json({ data: serializeBigInt(category), message: '类目更新成功' })
+    return NextResponse.json({ data: serializeBigInt(category), message: '条目更新成功' })
   } catch (error) {
-    return handleError(error, '更新类目失败')
+    return handleError(error, '更新条目失败')
   }
 }
 
@@ -131,22 +132,22 @@ export async function DELETE(
     const { id } = await params
     const categoryId = Number(id)
     if (!Number.isInteger(categoryId) || categoryId <= 0) {
-      return NextResponse.json({ error: '类目 ID 不正确' }, { status: 400 })
+      return NextResponse.json({ error: '条目 ID 不正确' }, { status: 400 })
     }
 
     // 3. 存在性检查
     const existing = await prisma.category.findUnique({ where: { id: BigInt(categoryId) } })
     if (!existing) {
-      return NextResponse.json({ error: '类目不存在' }, { status: 404 })
+      return NextResponse.json({ error: '条目不存在' }, { status: 404 })
     }
 
-    // 4. 业务逻辑：有子类目禁删（先删/迁移子类目）
+    // 4. 业务逻辑：有子条目禁删（先删/迁移子条目）
     const childCount = await prisma.category.count({
       where: { parent_id: BigInt(categoryId) },
     })
     if (childCount > 0) {
       return NextResponse.json(
-        { error: `该类目下有 ${childCount} 个子类目，请先删除或迁移子类目` },
+        { error: `该条目下有 ${childCount} 个子条目，请先删除或迁移子条目` },
         { status: 409 }
       )
     }
@@ -158,7 +159,7 @@ export async function DELETE(
     ])
     if (billRefCount + expenseRefCount > 0) {
       return NextResponse.json(
-        { error: `该类目已被 ${billRefCount + expenseRefCount} 笔账单/支出引用，无法删除；可改为停用` },
+        { error: `该条目已被 ${billRefCount + expenseRefCount} 笔账单/支出引用，无法删除；可改为停用` },
         { status: 409 }
       )
     }
@@ -166,13 +167,13 @@ export async function DELETE(
     await prisma.category.delete({ where: { id: BigInt(categoryId) } })
 
     // 5. 返回响应
-    return NextResponse.json({ message: '类目删除成功' })
+    return NextResponse.json({ message: '条目删除成功' })
   } catch (error) {
-    return handleError(error, '删除类目失败')
+    return handleError(error, '删除条目失败')
   }
 }
 
-/** 收集某类目的全部后代 ID（沿 children 链 BFS） */
+/** 收集某条目的全部后代 ID（沿 children 链 BFS） */
 async function collectDescendantIds(rootId: bigint): Promise<Set<bigint>> {
   const descendants = new Set<bigint>()
   let frontier: bigint[] = [rootId]

@@ -1,6 +1,7 @@
 "use client"
 
 import * as CollapsiblePrimitive from "@radix-ui/react-collapsible"
+import { cn } from "@/lib/utils"
 
 function Collapsible({
   ...props
@@ -29,14 +30,22 @@ function CollapsibleTrigger({
 }
 
 function CollapsibleContent({
+  forceMount = true,
+  className,
+  children,
   ...props
 }: React.ComponentProps<typeof CollapsiblePrimitive.CollapsibleContent>) {
   return (
     <CollapsiblePrimitive.CollapsibleContent
       data-slot="collapsible-content"
+      forceMount={forceMount}
       {...props}
       suppressHydrationWarning
-    />
+    >
+      {/* 动画挂在内层包裹上：Radix 测量时会把行内 transitionDuration 置 0，
+          直接挂在 Content 节点上的 grid 过渡会被杀死 */}
+      <div className={cn("collapsible-drop", className)}>{children}</div>
+    </CollapsiblePrimitive.CollapsibleContent>
   )
 }
 

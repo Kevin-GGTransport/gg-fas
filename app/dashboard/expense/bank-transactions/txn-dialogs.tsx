@@ -194,7 +194,7 @@ export function ImportDialog({
   )
 }
 
-// ─── 生成支出弹窗（类目固定挂「银行卡」二级类目）─────────
+// ─── 生成支出弹窗（条目固定挂「银行卡」二级条目）─────────
 
 export function GenerateDialog({
   open,
@@ -249,7 +249,7 @@ export function GenerateDialog({
           <DialogDescription>
             已选 {selectedCount} 笔借方流水，合计{" "}
             {selectedAmount.toLocaleString("zh-CN", { minimumFractionDigits: 2 })}
-            ；支出日期/金额/账户取自流水，统一计入「银行卡」类目。
+            ；支出日期/金额/账户取自流水，统一计入「银行卡」条目。
           </DialogDescription>
         </DialogHeader>
 

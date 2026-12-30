@@ -53,13 +53,13 @@ export async function PUT(
     if (!parsed.success) return handleValidationError(parsed.error)
     const data = parsed.data
 
-    // 存在性检查：类目/账户（如传入）
+    // 存在性检查：条目/账户（如传入）
     if (data.category_id != null) {
       const category = await prisma.category.findUnique({
         where: { id: BigInt(data.category_id) },
       })
       if (!category || category.status !== 'active' || category.category_type !== 'EXPENSE') {
-        return NextResponse.json({ error: '支出类目不存在或已停用' }, { status: 400 })
+        return NextResponse.json({ error: '支出条目不存在或已停用' }, { status: 400 })
       }
     }
     if (data.account_id != null) {

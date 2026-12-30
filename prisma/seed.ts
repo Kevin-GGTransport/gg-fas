@@ -3,7 +3,7 @@
  *
  * - 超级管理员：admin / admin123（SEED_ADMIN_PASSWORD 可覆盖）
  * - VIEWER 演示账号：viewer / viewer123
- * - 两级类目（收入/支出各一套）
+ * - 两级条目（收入/支出各一套，目录章节式编号）
  * - 示例客户 ×2、账户（现金/公司支票户）
  *
  * 全部幂等（upsert / 存在性检查），可重复执行。
@@ -69,14 +69,17 @@ async function seedCategories() {
       let parent = await prisma.category.findFirst({
         where: { name: p.name, category_type: group.type, parent_id: null },
       })
+      const parentCode = String(parentOrder)
       if (!parent) {
         parent = await prisma.category.create({
-          data: { name: p.name, category_type: group.type, sort_order: parentOrder },
+          data: { name: p.name, code: parentCode, category_type: group.type, sort_order: parentOrder },
         })
       }
       let childOrder = 0
+      let childIndex = 0
       for (const childName of p.children) {
         childOrder += 10
+        childIndex += 1
         const exists = await prisma.category.findFirst({
           where: { name: childName, category_type: group.type, parent_id: parent.id },
         })
@@ -84,6 +87,7 @@ async function seedCategories() {
           await prisma.category.create({
             data: {
               name: childName,
+              code: `${parentCode}-${childIndex}`,
               category_type: group.type,
               parent_id: parent.id,
               sort_order: childOrder,
@@ -136,7 +140,7 @@ async function main() {
     prisma.customer.count(),
     prisma.account.count(),
   ])
-  console.log(`种子数据完成：用户 ${userCount}（admin/admin123、viewer/viewer123）、类目 ${categoryCount}、客户 ${customerCount}、账户 ${accountCount}`)
+  console.log(`种子数据完成：用户 ${userCount}（admin/admin123、viewer/viewer123）、条目 ${categoryCount}、客户 ${customerCount}、账户 ${accountCount}`)
 }
 
 main()

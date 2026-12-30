@@ -11,11 +11,11 @@ import { generateCardExpenseSchema } from '@/lib/validations/card-transaction'
 import prisma from '@/lib/prisma'
 
 /**
- * 勾选信用卡/油卡流水批量生成支出记录
+ * 勾选信用卡流水批量生成支出记录
  * POST /api/card-transactions/generate-expense { ids: number[] }
  *
  * 规则：仅 金额 > 0 且未核算（expense_id 为空）的流水可生成；
- * 类目固定挂「信用卡/油卡」二级类目（支出记录 → 信用卡/油卡）；
+ * 条目固定挂「信用卡/油卡」二级条目（支出记录 → 信用卡/油卡）；
  * 支出 = 记账日/金额/币种/账户 取自流水，摘要取 摘要→商户名称→交易类型 兜底；
  * 整批 $transaction 保证原子性。
  */
@@ -31,13 +31,13 @@ export async function POST(request: NextRequest) {
     if (!parsed.success) return handleValidationError(parsed.error)
     const { ids } = parsed.data
 
-    // 3. 存在性检查：固定挂「信用卡/油卡」支出类目
+    // 3. 存在性检查：固定挂「信用卡/油卡」支出条目
     const category = await prisma.category.findFirst({
       where: { name: '信用卡/油卡', category_type: 'EXPENSE', status: 'active' },
     })
     if (!category) {
       return NextResponse.json(
-        { error: '未找到启用中的「信用卡/油卡」支出类目，请在类目管理中创建' },
+        { error: '未找到启用中的「信用卡/油卡」支出条目，请在条目管理中创建' },
         { status: 400 }
       )
     }
@@ -76,8 +76,8 @@ export async function POST(request: NextRequest) {
             currency: txn.currency,
             category_id: category.id,
             account_id: txn.account_id,
-            summary: txn.summary || txn.merchant_name || txn.txn_type || '信用卡/油卡消费',
-            remark: '由信用卡/油卡流水生成',
+            summary: txn.summary || txn.merchant_name || txn.txn_type || '信用卡消费',
+            remark: '由信用卡流水生成',
           },
           authResult.user,
           true

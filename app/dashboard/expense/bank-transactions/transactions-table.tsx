@@ -14,7 +14,7 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 import { useCurrentUser } from "@/components/dashboard-layout"
-import { DataTable, type DataTableSortState } from "@/components/data-table"
+import { DataTable } from "@/components/data-table"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -41,7 +41,9 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { SelectWithClear } from "@/components/ui/select-with-clear"
+import { TableCell, TableRow } from "@/components/ui/table"
 import { can } from "@/lib/auth/permissions"
+import { formatAmount } from "@/lib/format"
 import { GenerateDialog, ImportDialog, TxnFormDialog } from "./txn-dialogs"
 
 export interface TxnRow {
@@ -73,25 +75,13 @@ export interface ExpenseCategoryOption {
   name: string
 }
 
-const PAGE_SIZE = 20
-
-function formatAmount(value: string | number): string {
-  return Number(value).toLocaleString("zh-CN", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })
-}
-
 export function TransactionsTable() {
   const user = useCurrentUser()
   const canWrite = can(user.role, "expense", "write")
 
-  const [data, setData] = useState<TxnRow[]>([])
-  const [total, setTotal] = useState(0)
-  const [totalPages, setTotalPages] = useState(0)
-  const [page, setPage] = useState(1)
-  const [sort, setSort] = useState<DataTableSortState>({ field: "post_date", order: "desc" })
-  const [loading, setLoading] = useState(true)
+  // 当前页行数据（多选 / 本页合计用）+ 取数刷新键
+  const [rows, setRows] = useState<TxnRow[]>([])
+  const [refreshKey, setRefreshKey] = useState(0)
 
   // 筛选
   const [search, setSearch] = useState("")
@@ -114,48 +104,37 @@ export function TransactionsTable() {
   const [deleting, setDeleting] = useState<TxnRow | null>(null)
   const [deleteLoading, setDeleteLoading] = useState(false)
 
-  const fetchTxns = useCallback(async () => {
-    setLoading(true)
-    try {
-      const params = new URLSearchParams({
-        page: String(page),
-        limit: String(PAGE_SIZE),
-        sort: sort.field,
-        order: sort.order,
-      })
-      if (search.trim()) params.set("search", search.trim())
-      if (accountId) params.set("account_id", accountId)
-      if (dateFrom) params.set("date_from", dateFrom)
-      if (dateTo) params.set("date_to", dateTo)
-      if (debitCredit) params.set("debit_credit", debitCredit)
-      if (status) params.set("status", status)
+  /** 查询参数（DataTable 内部取数 + 分页 + 排序） */
+  const query = useMemo(
+    () => ({
+      ...(search.trim() ? { search: search.trim() } : {}),
+      ...(accountId ? { account_id: accountId } : {}),
+      ...(dateFrom ? { date_from: dateFrom } : {}),
+      ...(dateTo ? { date_to: dateTo } : {}),
+      ...(debitCredit ? { debit_credit: debitCredit } : {}),
+      ...(status ? { status } : {}),
+    }),
+    [search, accountId, dateFrom, dateTo, debitCredit, status]
+  )
 
-      const res = await fetch(`/api/bank-transactions?${params.toString()}`)
-      if (!res.ok) {
-        const json = (await res.json().catch(() => ({}))) as { error?: string }
-        throw new Error(json.error ?? "查询失败")
-      }
-      const json = (await res.json()) as {
-        data: TxnRow[]
-        pagination: { total: number; totalPages: number }
-      }
-      setData(json.data.map((t) => ({ ...t, id: String(t.id) })))
-      setTotal(json.pagination.total)
-      setTotalPages(json.pagination.totalPages)
-      setSelected(new Set())
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "查询银行流水失败")
-    } finally {
-      setLoading(false)
+  /** 行数据到达：同步给选中集与本页合计 */
+  const handleRowsChange = useCallback((nextRows: TxnRow[]) => {
+    setRows(nextRows)
+    setSelected(new Set())
+  }, [])
+
+  /** 本页合计：借贷分开（银行流水账习惯） */
+  const { pageDebitTotal, pageCreditTotal } = useMemo(() => {
+    let debit = 0
+    let credit = 0
+    for (const row of rows) {
+      if (row.debit_credit === "DEBIT") debit += Number(row.amount)
+      else credit += Number(row.amount)
     }
-  }, [page, sort, search, accountId, dateFrom, dateTo, debitCredit, status])
+    return { pageDebitTotal: debit, pageCreditTotal: credit }
+  }, [rows])
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 筛选/分页变更后同步置 loading 再拉数，属预期级联渲染
-    void fetchTxns()
-  }, [fetchTxns])
-
-  // 下拉数据源（启用中账户；生成支出固定挂「银行卡」类目，无需类目下拉）
+  // 下拉数据源（启用中账户；生成支出固定挂「银行卡」条目，无需条目下拉）
   useEffect(() => {
     void fetch("/api/accounts?status=active&unlimited=true")
       .then((r) => r.json())
@@ -167,8 +146,8 @@ export function TransactionsTable() {
   }, [])
 
   const selectableRows = useMemo(
-    () => data.filter((t) => t.debit_credit === "DEBIT" && t.expense_id == null),
-    [data]
+    () => rows.filter((t) => t.debit_credit === "DEBIT" && t.expense_id == null),
+    [rows]
   )
 
   const toggleAll = useCallback(() => {
@@ -190,11 +169,37 @@ export function TransactionsTable() {
   }, [])
 
   const selectedTotalAmount = useMemo(
-    () =>
-      data
-        .filter((t) => selected.has(t.id))
-        .reduce((sum, t) => sum + Number(t.amount), 0),
-    [data, selected]
+    () => rows.filter((t) => selected.has(t.id)).reduce((sum, t) => sum + Number(t.amount), 0),
+    [rows, selected]
+  )
+
+  /** 行内编辑提交（双击单元格）：描述性字段局部更新（金额/日期属账单原文不开放） */
+  const handleCellEdit = useCallback(
+    async (row: TxnRow, columnId: string, value: string) => {
+      const fields = ["txn_type", "counterparty_name", "summary", "channel"]
+      if (!fields.includes(columnId)) return
+      try {
+        const res = await fetch(`/api/bank-transactions/${row.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ [columnId]: value || null }),
+        })
+        const json = (await res.json().catch(() => ({}))) as {
+          error?: string
+          details?: { message: string }[]
+          message?: string
+        }
+        if (!res.ok) {
+          toast.error(json.details?.[0]?.message ?? json.error ?? "保存失败")
+          return
+        }
+        toast.success(json.message ?? "流水已更新")
+        setRefreshKey((k) => k + 1)
+      } catch {
+        toast.error("网络异常，请稍后重试")
+      }
+    },
+    []
   )
 
   const handleReset = useCallback(() => {
@@ -204,7 +209,6 @@ export function TransactionsTable() {
     setDateTo("")
     setDebitCredit("")
     setStatus("")
-    setPage(1)
   }, [])
 
   const handleDelete = useCallback(async () => {
@@ -218,13 +222,13 @@ export function TransactionsTable() {
       }
       toast.success(json.message ?? "流水已删除")
       setDeleting(null)
-      void fetchTxns()
+      setRefreshKey((k) => k + 1)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "删除流水失败")
     } finally {
       setDeleteLoading(false)
     }
-  }, [deleting, fetchTxns])
+  }, [deleting])
 
   const columns = useMemo<ColumnDef<TxnRow, unknown>[]>(() => {
     const cols: ColumnDef<TxnRow, unknown>[] = []
@@ -232,6 +236,7 @@ export function TransactionsTable() {
     if (canWrite) {
       cols.push({
         id: "select",
+        meta: { pin: "left" },
         header: () => (
           <Checkbox
             aria-label="全选可生成流水的行"
@@ -302,11 +307,13 @@ export function TransactionsTable() {
       {
         accessorKey: "txn_type",
         header: "交易类型",
+        meta: { editable: true, editor: "text" },
         cell: ({ row }) => row.original.txn_type ?? "—",
       },
       {
         accessorKey: "counterparty_name",
         header: "对方账户名",
+        meta: { editable: true, editor: "text" },
         cell: ({ row }) => (
           <span className="block max-w-40 truncate text-sm" title={row.original.counterparty_name ?? ""}>
             {row.original.counterparty_name ?? "—"}
@@ -316,6 +323,7 @@ export function TransactionsTable() {
       {
         accessorKey: "summary",
         header: "摘要",
+        meta: { editable: true, editor: "text" },
         cell: ({ row }) => (
           <span className="block max-w-44 truncate text-sm" title={row.original.summary ?? ""}>
             {row.original.summary ?? "—"}
@@ -325,6 +333,7 @@ export function TransactionsTable() {
       {
         accessorKey: "channel",
         header: "交易渠道",
+        meta: { editable: true, editor: "text" },
         cell: ({ row }) => (
           <span className="text-xs text-muted-foreground">{row.original.channel ?? "—"}</span>
         ),
@@ -348,6 +357,7 @@ export function TransactionsTable() {
       cols.push({
         id: "actions",
         header: "操作",
+        meta: { pin: "right" },
         cell: ({ row }) => (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -381,7 +391,6 @@ export function TransactionsTable() {
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
-              setPage(1)
             }}
             placeholder="搜索对方 / 摘要 / 类型"
             className="h-9 w-48 pl-8"
@@ -391,7 +400,6 @@ export function TransactionsTable() {
           value={accountId || null}
           onValueChange={(v) => {
             setAccountId(v ?? "")
-            setPage(1)
           }}
         >
           <SelectTrigger className="h-9 w-40">
@@ -410,7 +418,6 @@ export function TransactionsTable() {
           value={dateFrom}
           onChange={(e) => {
             setDateFrom(e.target.value)
-            setPage(1)
           }}
           className="h-9 w-36"
           aria-label="记账日期起"
@@ -421,7 +428,6 @@ export function TransactionsTable() {
           value={dateTo}
           onChange={(e) => {
             setDateTo(e.target.value)
-            setPage(1)
           }}
           className="h-9 w-36"
           aria-label="记账日期止"
@@ -430,7 +436,6 @@ export function TransactionsTable() {
           value={debitCredit || "ALL"}
           onValueChange={(v) => {
             setDebitCredit(v === "ALL" ? "" : v)
-            setPage(1)
           }}
         >
           <SelectTrigger className="h-9 w-24">
@@ -446,7 +451,6 @@ export function TransactionsTable() {
           value={status || "ALL"}
           onValueChange={(v) => {
             setStatus(v === "ALL" ? "" : v)
-            setPage(1)
           }}
         >
           <SelectTrigger className="h-9 w-28">
@@ -502,52 +506,39 @@ export function TransactionsTable() {
       {/* 表格 */}
       <DataTable
         columns={columns}
-        data={data}
-        loading={loading}
+        url="/api/bank-transactions"
+        query={query}
+        defaultSort={{ field: "post_date", order: "desc" }}
+        refreshKey={refreshKey}
+        transformRow={(t) => ({ ...t, id: String(t.id) })}
+        onRowsChange={handleRowsChange}
+        onCellEdit={canWrite ? handleCellEdit : undefined}
+        errorText="查询银行流水失败"
         emptyText="暂无流水，点击「导入 Excel」导入银行账单"
-        sort={sort}
-        onSortChange={(field) => {
-          setSort((prev) =>
-            prev.field === field
-              ? { field, order: prev.order === "asc" ? "desc" : "asc" }
-              : { field, order: "desc" }
-          )
-          setPage(1)
-        }}
+        totalUnit="条"
+        footer={
+          rows.length > 0 ? (
+            <TableRow className="total-rule-strong">
+              <TableCell colSpan={4} className="text-left font-medium">
+                本页合计（借 {formatAmount(pageDebitTotal)} / 贷 {formatAmount(pageCreditTotal)}）
+              </TableCell>
+              <TableCell
+                colSpan={5 + (canWrite ? 2 : 0)}
+                className="text-right font-mono text-xs tabular-nums text-muted-foreground"
+              >
+                净流入 {formatAmount(pageCreditTotal - pageDebitTotal)}
+              </TableCell>
+            </TableRow>
+          ) : undefined
+        }
       />
-
-      {/* 分页 */}
-      <div className="flex items-center justify-between px-1">
-        <p className="font-mono text-xs text-muted-foreground">共 {total} 条</p>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page <= 1 || loading}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-          >
-            上一页
-          </Button>
-          <span className="font-mono text-xs tabular-nums text-muted-foreground">
-            {page} / {Math.max(1, totalPages)}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page >= totalPages || loading}
-            onClick={() => setPage((p) => p + 1)}
-          >
-            下一页
-          </Button>
-        </div>
-      </div>
 
       {/* 弹窗组 */}
       <ImportDialog
         open={importOpen}
         onOpenChange={setImportOpen}
         accounts={accounts}
-        onSuccess={() => void fetchTxns()}
+        onSuccess={() => setRefreshKey((k) => k + 1)}
       />
       <GenerateDialog
         open={generateOpen}
@@ -555,13 +546,13 @@ export function TransactionsTable() {
         selectedIds={Array.from(selected)}
         selectedCount={selected.size}
         selectedAmount={selectedTotalAmount}
-        onSuccess={() => void fetchTxns()}
+        onSuccess={() => setRefreshKey((k) => k + 1)}
       />
       <TxnFormDialog
         open={formOpen}
         onOpenChange={setFormOpen}
         accounts={accounts}
-        onSuccess={() => void fetchTxns()}
+        onSuccess={() => setRefreshKey((k) => k + 1)}
       />
 
       {/* 删除确认 */}

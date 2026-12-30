@@ -108,15 +108,15 @@ export async function POST(request: NextRequest) {
     if (!parsed.success) return handleValidationError(parsed.error)
     const data = parsed.data
 
-    // 4. 存在性检查：类目必须是启用中的收入类目
+    // 4. 存在性检查：条目必须是启用中的收入条目
     const category = await prisma.category.findUnique({
       where: { id: BigInt(data.category_id) },
     })
     if (!category || category.status !== 'active') {
-      return NextResponse.json({ error: '收入类目不存在或已停用' }, { status: 400 })
+      return NextResponse.json({ error: '收入条目不存在或已停用' }, { status: 400 })
     }
     if (category.category_type !== 'INCOME') {
-      return NextResponse.json({ error: '所选类目不是收入类目' }, { status: 400 })
+      return NextResponse.json({ error: '所选条目不是收入条目' }, { status: 400 })
     }
     if (data.customer_id != null) {
       const customer = await prisma.customer.findUnique({

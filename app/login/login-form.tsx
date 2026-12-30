@@ -6,7 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Loader2, LogIn, Wallet } from "lucide-react"
+import { Loader2, LogIn } from "lucide-react"
 
 interface LoginFormProps {
   callbackUrl?: string
@@ -53,50 +53,71 @@ export function LoginForm({ callbackUrl = "/dashboard" }: LoginFormProps) {
 
   return (
     <div className="grid min-h-dvh grid-cols-1 lg:grid-cols-[2fr_3fr]">
-      {/* 品牌面板：账页设计 —— 横格账线 + 红色账页边栏线 */}
-      <div className="relative hidden overflow-hidden bg-primary lg:block">
-        <div
-          className="absolute inset-0"
-          style={{
-            backgroundImage:
-              "repeating-linear-gradient(to bottom, transparent 0px, transparent calc(2.5rem - 1px), rgba(255,255,255,0.10) calc(2.5rem - 1px), rgba(255,255,255,0.10) 2.5rem)",
-          }}
-        />
-        <div className="absolute inset-y-0 left-10 w-px bg-destructive/60" />
-        <div className="relative flex h-full flex-col justify-between p-12 pl-16 text-primary-foreground">
-          <div className="flex items-center gap-2">
-            <Wallet className="h-5 w-5" />
-            <span className="font-mono text-sm tracking-widest">GNG-FAS</span>
+      {/* 封面：墨蓝账本封面 —— 朱栏线 + 横格账线 + 印章 */}
+      <div className="relative hidden overflow-hidden bg-sidebar text-sidebar-foreground lg:block">
+        <div aria-hidden className="ledger-lines absolute inset-0 opacity-60" />
+        <div aria-hidden className="ledger-spine absolute inset-0" />
+        <div className="relative flex h-full flex-col justify-between p-12 pl-16">
+          <div className="flex items-center gap-3">
+            <div
+              aria-hidden
+              className="flex h-9 w-9 items-center justify-center rounded-[3px] bg-cinnabar font-serif text-[11px] font-bold tracking-widest text-cinnabar-foreground shadow-[inset_0_0_0_1.5px_oklch(0.985_0_0/0.35)]"
+            >
+              GNG
+            </div>
+            <span className="font-mono text-xs tracking-[0.25em] text-sidebar-foreground/70">
+              GNG-FAS
+            </span>
           </div>
+
           <div className="space-y-4">
-            <h1 className="text-4xl font-bold leading-tight tracking-wide">
+            <h1 className="font-serif text-4xl font-bold leading-snug tracking-wide">
               财务核算系统
             </h1>
-            <p className="font-mono text-sm text-primary-foreground/70">
-              收入 · 支出 · 类目 · 账户
+            <p className="max-w-md font-serif text-sm leading-relaxed text-sidebar-foreground/70">
+              收入、支出、账户与条目，一册尽录。
             </p>
           </div>
-          <p className="font-mono text-xs text-primary-foreground/50">
-            收支两条线，一笔不漏。
-          </p>
+
+          <div className="flex items-end justify-between">
+            <p className="font-mono text-xs text-sidebar-foreground/50">
+              收支两条线，一笔不漏。
+            </p>
+            {/* 朱文闲章：账实相符 */}
+            <div
+              aria-hidden
+              className="seal grid h-24 w-24 grid-cols-2 place-items-center p-2 text-xl opacity-90"
+            >
+              <span>账</span>
+              <span>实</span>
+              <span>相</span>
+              <span>符</span>
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* 登录表单 */}
-      <div className="flex items-center justify-center px-4 py-12">
-        <div className="w-full max-w-sm space-y-8">
+      {/* 账页：右侧纸页，左侧朱砂装订线 */}
+      <div className="flex items-center justify-center border-l-2 border-cinnabar/70 bg-background px-4 py-12">
+        <div className="fade-up w-full max-w-sm space-y-8">
           {/* 移动端品牌标识 */}
-          <div className="flex items-center gap-2 lg:hidden">
-            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary text-primary-foreground">
-              <Wallet className="h-4 w-4" />
+          <div className="flex items-center gap-3 lg:hidden">
+            <div
+              aria-hidden
+              className="flex h-9 w-9 -rotate-2 items-center justify-center rounded-[3px] bg-cinnabar font-serif text-[11px] font-bold tracking-widest text-cinnabar-foreground"
+            >
+              GNG
             </div>
             <div className="flex flex-col leading-tight">
-              <span className="text-sm font-semibold">gng-fas 财务核算系统</span>
+              <span className="font-mono text-[10px] tracking-[0.2em] text-muted-foreground">
+                GNG-FAS
+              </span>
+              <span className="font-serif text-[15px] font-semibold">财务核算系统</span>
             </div>
           </div>
 
           <div className="space-y-2">
-            <h2 className="text-2xl font-semibold tracking-tight">登录</h2>
+            <h2 className="font-serif text-2xl font-semibold tracking-tight">登录</h2>
             <p className="text-sm text-muted-foreground">进入财务核算工作台</p>
           </div>
 

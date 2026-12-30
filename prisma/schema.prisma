@@ -87,6 +87,8 @@ model customer {
 
 model category {
   id            BigInt        @id @default(autoincrement())
+  /** 条目编号（目录章节式：顶层 10 / 20…，子条目 10-1 / 10-2…） */
+  code          String?       @db.VarChar(50)
   name          String        @db.VarChar(100)
   parent_id     BigInt?
   category_type category_type

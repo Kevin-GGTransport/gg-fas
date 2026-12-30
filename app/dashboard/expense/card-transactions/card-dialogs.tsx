@@ -37,7 +37,7 @@ interface ImportResult {
   total: number
 }
 
-// ─── 导入信用卡/油卡账单弹窗 ──────────────────────────
+// ─── 导入信用卡账单弹窗 ──────────────────────────
 
 export function CardImportDialog({
   open,
@@ -108,7 +108,7 @@ export function CardImportDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>导入信用卡/油卡账单</DialogTitle>
+          <DialogTitle>导入信用卡账单</DialogTitle>
           <DialogDescription>
             表头需含：交易日 / 记账日 / 卡号 / 商户名称 / 交易类型 / 交易金额 /
             币种（缺失默认 USD）/ 摘要（多余列忽略；重复行自动跳过）
@@ -183,7 +183,7 @@ export function CardImportDialog({
   )
 }
 
-// ─── 生成支出弹窗（类目固定挂「信用卡/油卡」二级类目）────
+// ─── 生成支出弹窗（条目固定挂「信用卡/油卡」二级条目）────
 
 export function CardGenerateDialog({
   open,
@@ -238,7 +238,7 @@ export function CardGenerateDialog({
           <DialogDescription>
             已选 {selectedCount} 笔流水，合计{" "}
             {selectedAmount.toLocaleString("zh-CN", { minimumFractionDigits: 2 })}
-            ；支出日期/金额/账户取自流水，统一计入「信用卡/油卡」类目。
+            ；支出日期/金额/账户取自流水，统一计入「信用卡/油卡」条目。
           </DialogDescription>
         </DialogHeader>
 

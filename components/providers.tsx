@@ -11,7 +11,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <div className="h-full">
           {children}
         </div>
-        <Toaster position="top-right" richColors />
+        <Toaster
+          position="top-right"
+          richColors
+          toastOptions={{ classNames: { toast: "rounded-md border-border" } }}
+        />
       </TooltipProvider>
     </SessionProvider>
   )
