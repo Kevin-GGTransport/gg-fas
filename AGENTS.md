@@ -44,3 +44,5 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
   3. `AUTH_URL` = 线上域名（可选；代码已设 `trustHost: true`，NextAuth v5 通常可自动识别，自定义域名时建议显式填写）
 - 无需 `SEED_ADMIN_PASSWORD`（仅种子脚本用，线上库已初始化完成）
 - 部署完成后用 admin/admin123 登录验证，上线后务必改密
+- **Vercel 构建不跑 ERD 生成器**（构建机缺 Chrome 系统库 libnspr4 等，mermaid-cli 会失败）：`build` 与 `postinstall` 均为 `prisma generate --generator client`
+- ERD 图仅本地手动生成：`pnpm db:erd`（走 `--generator erd`，需要本机可用 Chrome/Chromium）
