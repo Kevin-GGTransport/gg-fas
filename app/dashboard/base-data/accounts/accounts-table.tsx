@@ -77,7 +77,7 @@ const CURRENCY_LABELS: Record<string, string> = {
 
 export function AccountsTable() {
   const user = useCurrentUser()
-  const canWrite = can(user.role, "expense", "write")
+  const canWrite = can(user.role, "base-data", "write")
 
   const [refreshKey, setRefreshKey] = useState(0)
 

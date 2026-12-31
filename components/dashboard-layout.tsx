@@ -117,9 +117,9 @@ function getPageTitle(pathname: string): string {
     "/dashboard/expense/records": "支出记录",
     "/dashboard/expense/bank-transactions": "银行卡账单",
     "/dashboard/expense/card-transactions": "信用卡账单",
-    "/dashboard/expense/accounts": "账户管理",
     "/dashboard/base-data/categories": "条目管理",
     "/dashboard/base-data/customers": "客户管理",
+    "/dashboard/base-data/accounts": "账户管理",
     "/dashboard/system/users": "用户管理",
   }
 

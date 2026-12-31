@@ -68,7 +68,6 @@ const NAV_GROUPS: NavGroup[] = [
       { title: "支出记录", url: "/dashboard/expense/records", module: "expense" },
       { title: "银行卡账单", url: "/dashboard/expense/bank-transactions", module: "expense" },
       { title: "信用卡账单", url: "/dashboard/expense/card-transactions", module: "expense" },
-      { title: "账户管理", url: "/dashboard/expense/accounts", module: "expense" },
     ],
   },
   {
@@ -78,6 +77,7 @@ const NAV_GROUPS: NavGroup[] = [
     children: [
       { title: "条目管理", url: "/dashboard/base-data/categories", module: "base-data" },
       { title: "客户管理", url: "/dashboard/base-data/customers", module: "base-data" },
+      { title: "账户管理", url: "/dashboard/base-data/accounts", module: "base-data" },
     ],
   },
   {

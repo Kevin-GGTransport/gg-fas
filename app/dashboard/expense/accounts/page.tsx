@@ -1,17 +1,6 @@
 import { redirect } from "next/navigation"
-import { auth } from "@/auth"
-import { DashboardLayout } from "@/components/dashboard-layout"
-import { AccountsTable } from "./accounts-table"
 
-export default async function AccountsPage() {
-  const session = await auth()
-  if (!session?.user) {
-    redirect("/login")
-  }
-
-  return (
-    <DashboardLayout user={session.user}>
-      <AccountsTable />
-    </DashboardLayout>
-  )
+/** 兼容历史路径：账户管理已归入基础数据 */
+export default function LegacyAccountsPage() {
+  redirect("/dashboard/base-data/accounts")
 }
